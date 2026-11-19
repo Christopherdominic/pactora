@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+/*
+ * Pactora brand tokens.
+ * Midnight navy (primary), lime green (accent), warm ivory (background).
+ * Lime is used for fills/highlights; text on ivory uses navy or the darker
+ * `lime-ink` to keep contrast accessible.
+ */
+@theme {
+  --color-navy-950: #071426;
+  --color-navy-900: #0b1f3a;
+  --color-navy-800: #132c4f;
+  --color-navy-700: #1f3d66;
+  --color-navy-600: #36506f;
+  --color-navy-500: #4a6589;
+  --color-navy-300: #9fb0c7;
+
+  --color-lime-300: #d4f78a;
+  --color-lime-400: #c3f25a;
+  --color-lime-500: #a8e030;
+  --color-lime-ink: #4d7300;
+
+  --color-ivory-50: #fdfbf6;
+  --color-ivory-100: #faf7f0;
+  --color-ivory-200: #f1ebdd;
+  --color-ivory-300: #e4dccb;
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--color-ivory-100);
+  color: var(--color-navy-900);
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible {
+  outline: 2px solid var(--color-lime-500);
+  outline-offset: 2px;
+}

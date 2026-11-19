@@ -1,0 +1,24 @@
+# Local development services for Pactora.
+# Only PostgreSQL for now; the API and frontend run natively for fast iteration.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: pactora-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pactora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pactora_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-pactora}
+    ports:
+      # Host port defaults to 5433 to avoid clashing with a locally installed
+      # PostgreSQL on 5432. Bound to localhost only.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pactora-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pactora} -d ${POSTGRES_DB:-pactora}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pactora-pgdata:

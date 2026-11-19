@@ -1,0 +1,18 @@
+[package]
+name = "pactora-escrow"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Starter Soroban escrow contract for Pactora trade settlement (experimental, unaudited)"
+license = "MIT"
+
+[lib]
+# `cdylib` produces the deployable WASM; `lib` lets unit tests link the crate.
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

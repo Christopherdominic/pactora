@@ -1,0 +1,42 @@
+[package]
+name = "pactora-backend"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+description = "Pactora trade settlement API (experimental)"
+license = "MIT"
+
+[dependencies]
+axum = "0.8.9"
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "net", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Runtime-checked queries (no `query!` macros) so the crate builds without a
+# live database or committed offline query cache. `macros` is still needed for
+# `#[derive(FromRow)]` and `#[sqlx::test]`.
+sqlx = { version = "0.9.1", default-features = false, features = [
+    "runtime-tokio",
+    "tls-rustls-ring-webpki",
+    "postgres",
+    "macros",
+    "migrate",
+    "uuid",
+    "chrono",
+    "rust_decimal",
+] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+# Exact decimal arithmetic for money. Serialises to/from JSON strings by default.
+rust_decimal = "1.43"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tower-http = { version = "0.7", features = ["cors", "trace"] }
+dotenvy = "0.15"
+# Official Stellar strkey codec, used to validate G.../C... addresses (checksum included).
+stellar-strkey = { version = "1.0", default-features = false }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
