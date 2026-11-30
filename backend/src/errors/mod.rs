@@ -43,11 +43,18 @@ pub enum AppError {
     /// The caller is known but not allowed to perform this action.
     #[error("{0}")]
     Forbidden(String),
+    #[error("{0}")]
+    Unauthorized(String),
     /// The action conflicts with the resource's current state (e.g. wrong trade status).
     #[error("{0}")]
     Conflict(String),
+    #[error("{0}")]
+    Unavailable(String),
     #[error("database error")]
     Database(#[from] sqlx::Error),
+    /// Internal server error (unexpected condition, not a client error).
+    #[error("internal error: {0}")]
+    Internal(String),
 }
 
 #[derive(Serialize)]
@@ -70,14 +77,22 @@ impl IntoResponse for AppError {
             AppError::BadRequest(_) => (StatusCode::BAD_REQUEST, "bad_request"),
             AppError::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
             AppError::Forbidden(_) => (StatusCode::FORBIDDEN, "forbidden"),
+            AppError::Unauthorized(_) => (StatusCode::UNAUTHORIZED, "unauthorized"),
             AppError::Conflict(_) => (StatusCode::CONFLICT, "conflict"),
-            AppError::Database(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+            AppError::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, "service_unavailable"),
+            AppError::Database(_) | AppError::Internal(_) => {
+                (StatusCode::INTERNAL_SERVER_ERROR, "internal_error")
+            }
         };
 
         // Never leak database internals to clients; log them instead.
         let message = match &self {
             AppError::Database(e) => {
                 tracing::error!(error = %e, "database error");
+                "An internal error occurred".to_string()
+            }
+            AppError::Internal(e) => {
+                tracing::error!(error = %e, "internal error");
                 "An internal error occurred".to_string()
             }
             other => other.to_string(),

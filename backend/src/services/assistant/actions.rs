@@ -11,13 +11,6 @@ use crate::models::trade::{CreateTradeRequest, NewTrade, TradeStatus};
 /// Request body for `POST /api/v1/assistant/actions`.
 #[derive(Debug, Deserialize)]
 pub struct AssistantRequest {
-    /// Stellar address of the person the assistant is acting for.
-    ///
-    /// WARNING: until wallet-based authentication exists (see roadmap), this
-    /// is self-declared. That is acceptable only because every outcome is a
-    /// read-only answer or an unsigned draft. Do not add executing actions
-    /// before real authentication lands.
-    pub actor: String,
     pub action: AssistantAction,
 }
 

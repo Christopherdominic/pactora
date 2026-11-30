@@ -92,6 +92,12 @@ mod tests {
             delivery_deadline: Utc::now(),
             created_at: Utc::now(),
             updated_at: Utc::now(),
+            on_chain_trade_id: None,
+            escrow_contract_id: None,
+            arbiter_id: None,
+            token_contract_id: None,
+            delivery_confirmed: false,
+            chain_updated_at: None,
         }
     }
 

@@ -2,7 +2,7 @@
 
 Source: [`contracts/escrow/src/lib.rs`](../contracts/escrow/src/lib.rs) · Tests: [`contracts/escrow/src/test.rs`](../contracts/escrow/src/test.rs)
 
-> **Status:** starter implementation with 22 passing unit tests. **Not audited, not deployed, not production-ready.**
+> **Status:** 23 passing unit tests; deployed to Testnet at `CC2VEPUDIWAF76O3WLPBOF2KT5B5WM2KGY6B66KFGYMBS5N4HDHHQDNE` and connected to the API. **Not audited, not production-ready.**
 
 ## Goals
 
@@ -100,7 +100,7 @@ Both checks are needed. Signing alone doesn't grant a role, and claiming a role 
 
 ## Test coverage
 
-`make contract-test` runs 22 tests, including:
+`make contract-test` runs 23 tests, including:
 
 - the full happy path with balance checks;
 - the seller's signature being required for `accept_trade` (via `env.auths()`);

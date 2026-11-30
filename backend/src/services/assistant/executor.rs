@@ -3,22 +3,23 @@
 use chrono::Utc;
 use sqlx::PgPool;
 
-use super::actions::{
-    ActionOutcome, AssistantAction, AssistantRequest, AssistantResponse, NextStep, PaymentIntent,
-};
+use super::actions::{ActionOutcome, AssistantAction, AssistantResponse, NextStep, PaymentIntent};
 use super::authorization;
 use crate::errors::{AppError, AppResult, FieldError};
 use crate::models::stellar::is_valid_participant_address;
 use crate::models::trade::TradeStatus;
 use crate::services::trade_service;
 
-const NOTICE_SELF_DECLARED_ACTOR: &str = "Actor identity is self-declared until wallet authentication is implemented; \
-     outcomes are informational or unsigned drafts only.";
+const NOTICE_AUTHENTICATED_ACTOR: &str = "Actions are scoped to the wallet-authenticated account.";
 const NOTICE_NO_EXECUTION: &str =
     "The assistant cannot sign, submit or move funds. Your wallet must authorise every payment.";
 
-pub async fn execute(db: &PgPool, req: AssistantRequest) -> AppResult<AssistantResponse> {
-    let actor = req.actor.trim().to_string();
+pub async fn execute(
+    db: &PgPool,
+    actor: &str,
+    action: AssistantAction,
+) -> AppResult<AssistantResponse> {
+    let actor = actor.trim().to_string();
     if !is_valid_participant_address(&actor) {
         return Err(AppError::Validation(vec![FieldError::new(
             "actor",
@@ -26,8 +27,8 @@ pub async fn execute(db: &PgPool, req: AssistantRequest) -> AppResult<AssistantR
         )]));
     }
 
-    let action_name = req.action.name();
-    let outcome = match req.action {
+    let action_name = action.name();
+    let outcome = match action {
         AssistantAction::CreateTradeDraft(draft_req) => {
             let draft = draft_req.validate(Utc::now())?;
             authorization::authorize_draft(&actor, &draft.buyer_id, &draft.seller_id)?;
@@ -38,8 +39,7 @@ pub async fn execute(db: &PgPool, req: AssistantRequest) -> AppResult<AssistantR
         }
 
         AssistantAction::CheckTradeStatus { trade_id } => {
-            let trade = trade_service::get(db, trade_id).await?;
-            authorization::require_participant(&actor, &trade)?;
+            let trade = trade_service::get_for_participant(db, trade_id, &actor).await?;
             ActionOutcome::TradeStatus {
                 trade_id,
                 status: trade.status,
@@ -48,7 +48,7 @@ pub async fn execute(db: &PgPool, req: AssistantRequest) -> AppResult<AssistantR
         }
 
         AssistantAction::PreparePayment { trade_id } => {
-            let trade = trade_service::get(db, trade_id).await?;
+            let trade = trade_service::get_for_participant(db, trade_id, &actor).await?;
             authorization::authorize_prepare_payment(&actor, &trade)?;
             ActionOutcome::PaymentIntent(PaymentIntent {
                 trade_id,
@@ -65,7 +65,7 @@ pub async fn execute(db: &PgPool, req: AssistantRequest) -> AppResult<AssistantR
         }
 
         AssistantAction::RequestDeliveryConfirmation { trade_id } => {
-            let trade = trade_service::get(db, trade_id).await?;
+            let trade = trade_service::get_for_participant(db, trade_id, &actor).await?;
             authorization::authorize_delivery_confirmation_request(&actor, &trade)?;
             ActionOutcome::DeliveryConfirmationRequest {
                 trade_id,
@@ -84,7 +84,7 @@ pub async fn execute(db: &PgPool, req: AssistantRequest) -> AppResult<AssistantR
     Ok(AssistantResponse {
         action: action_name,
         outcome,
-        notices: vec![NOTICE_SELF_DECLARED_ACTOR, NOTICE_NO_EXECUTION],
+        notices: vec![NOTICE_AUTHENTICATED_ACTOR, NOTICE_NO_EXECUTION],
     })
 }
 

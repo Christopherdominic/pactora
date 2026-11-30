@@ -83,6 +83,24 @@ pub struct Trade {
     pub delivery_deadline: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Smart-contract trade id. `None` until the buyer-signed `create_trade`
+    /// transaction has been confirmed and verified on-chain.
+    #[sqlx(default)]
+    pub on_chain_trade_id: Option<i64>,
+    #[sqlx(default)]
+    pub escrow_contract_id: Option<String>,
+    /// Trusted arbiter address recorded on-chain for this trade.
+    #[sqlx(default)]
+    pub arbiter_id: Option<String>,
+    /// SEP-41 token contract (USDC SAC on Testnet).
+    #[sqlx(default)]
+    pub token_contract_id: Option<String>,
+    /// Buyer's on-chain delivery attestation (`confirm_delivery`).
+    #[sqlx(default)]
+    pub delivery_confirmed: bool,
+    /// Last time this row was reconciled with contract storage.
+    #[sqlx(default)]
+    pub chain_updated_at: Option<DateTime<Utc>>,
 }
 
 // ---------------------------------------------------------------------------
@@ -123,6 +141,8 @@ pub struct NewTrade {
     pub asset: String,
     pub network: String,
     pub delivery_deadline: DateTime<Utc>,
+    /// Trusted arbiter configured for new trades (also recorded on-chain).
+    pub arbiter_id: Option<String>,
 }
 
 impl CreateTradeRequest {
@@ -231,6 +251,7 @@ impl CreateTradeRequest {
             asset,
             network,
             delivery_deadline: self.delivery_deadline,
+            arbiter_id: None,
         })
     }
 }

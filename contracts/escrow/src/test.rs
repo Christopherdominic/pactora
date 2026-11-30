@@ -229,6 +229,30 @@ fn fund_trade_without_any_signature_fails() {
 }
 
 #[test]
+fn fund_fails_when_buyer_has_insufficient_balance() {
+    let s = setup();
+    let poor_buyer = Address::generate(&s.env);
+    // Give the buyer some funds, but less than the escrow amount.
+    StellarAssetClient::new(&s.env, &s.token.address).mint(&poor_buyer, &(AMOUNT / 2));
+
+    let id = s.client.create_trade(
+        &poor_buyer,
+        &s.seller,
+        &s.arbiter,
+        &s.token.address,
+        &AMOUNT,
+        &DEADLINE,
+    );
+    s.client.accept_trade(&id);
+
+    // The token transfer fails inside the host, so the whole invocation reverts.
+    assert!(s.client.try_fund_trade(&id).is_err());
+    assert_eq!(s.status(id), TradeStatus::Accepted);
+    assert_eq!(s.token.balance(&s.contract_id), 0);
+    assert_eq!(s.token.balance(&poor_buyer), AMOUNT / 2);
+}
+
+#[test]
 fn outsider_cannot_release_payment() {
     let s = setup();
     let id = s.create_accepted_funded();

@@ -2,35 +2,36 @@
 
 Milestones are ordered by dependency. Each one should end with `make check` passing and the README's "Current development status" updated. No dates are committed.
 
-## ✅ Milestone 0: Foundation (current)
+## ✅ Milestone 0: Foundation
 
 - [x] Monorepo, Docker Compose PostgreSQL, Makefile, `.env.example`
 - [x] Axum API: health, list/get/create trades, structured errors, validation
 - [x] `trades` migration with a status-transition trigger
-- [x] Soroban escrow contract with 22 unit tests
+- [x] Soroban escrow contract with 23 unit tests
 - [x] Next.js app: landing, dashboard, create trade, trade details, transactions (demo)
 - [x] Assistant action layer with authorization (read-only, no LLM)
-- [ ] Upgrade Stellar CLI to ≥ 25.2.0 and confirm `make contract-build`
+- [x] Build contract WASM with the verified Stellar CLI 25.2.0 release (the default CLI in this environment remains 25.0.0)
 - [ ] CI pipeline running `make check` (GitHub Actions with a Postgres service)
 
-## Milestone 1: On-chain escrow on Testnet
+## ✅ Milestone 1: On-chain escrow on Testnet
 
 **Goal:** a trade created in Pactora can be accepted, funded, shipped, confirmed and released on Testnet, with the database following the chain.
 
-1. Deploy the escrow contract to Testnet; record `ESCROW_CONTRACT_ID` and `USDC_CONTRACT_ID`.
-2. Migration: add `onchain_trade_id`, `escrow_contract_id`, `arbiter_id` to `trades`; add a `trade_events` table (ledger, tx hash, event index, status; unique on `(tx_hash, event_index)`).
-3. Backend: a Stellar RPC client module (simulate, getEvents, getTransaction) using `stellar-xdr`/`stellar-rpc-client` crates. Pin versions after checking compatibility.
-4. `POST /api/v1/trades/{id}/transactions` returns **unsigned XDR** for a requested contract call, after authorization checks.
-5. Event indexer task: poll `getEvents`, persist events idempotently, and apply status transitions (the DB trigger guards ordering).
-6. Replace demo transaction history with `GET /api/v1/trades/{id}/transactions` and `GET /api/v1/transactions`.
-7. Frontend: connect a standard Stellar wallet (e.g. Freighter) to sign XDR for testing, before passkeys arrive.
+1. [x] Deploy the escrow contract to Testnet and record `ESCROW_CONTRACT_ID`. Configure the Circle-issued Testnet USDC SAC (`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`) after verifying its symbol/decimals; keep the address network-specific.
+2. [x] Migration: add `on_chain_trade_id`, `escrow_contract_id`, `arbiter_id`, `token_contract_id`, `delivery_confirmed`, `chain_updated_at` to `trades`; add `contract_events` (unique RPC event id) and `indexer_state`.
+3. [x] Backend: Stellar RPC client (account sequence, simulate, send, getTransaction, getEvents) with `stellar-xdr` transaction assembly and Ed25519 verification.
+4. [x] Per-action prepare routes return **unsigned XDR** after off-chain role/state checks; `POST /transactions/{id}/submit` verifies the signed body and signature.
+5. [x] Event indexer task: poll `getEvents`, persist events idempotently, apply the same contract-state reconciliation.
+6. [x] Live transaction history via `GET /api/v1/transactions` and the trade page; demo fallback is clearly labelled.
+7. [x] Frontend: Freighter `signTransaction` on the prepared envelope, submit, show pending/success/failure and verified contract state.
+8. [x] Real Testnet end-to-end run through the API with buyer, seller and arbiter identities, including negative authorization and duplicate-submission checks.
 
 ## Milestone 2: Identity and passkey wallets
 
-1. Wallet-based authentication (challenge/response) → short-lived sessions.
-2. Authorization on every endpoint: users see and act on only their own trades.
+1. [x] Wallet-based authentication (SEP-53 challenge/response) → short-lived sessions; frontend uses Freighter and an HttpOnly BFF cookie.
+2. [x] Authorization on trade reads and create; users see and create only within their participant scope.
 3. Passkey smart-wallet onboarding and signing per [PASSKEYS_AND_WALLETS.md](PASSKEYS_AND_WALLETS.md).
-4. Remove the self-declared `actor` from the assistant API; derive it from the session.
+4. [x] Remove the self-declared `actor` from the assistant API; derive it from the session.
 
 ## Milestone 3: AI trade assistant
 

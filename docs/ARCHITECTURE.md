@@ -8,14 +8,15 @@ This document explains how Pactora is put together today and how the planned pie
 flowchart TB
     subgraph Device["User device"]
         FE["Next.js frontend"]
-        WAL["Wallet / passkey signer [planned]"]
+        WAL["Freighter wallet (G... account)"]
+        BFF["Next.js same-origin BFF<br/>HttpOnly session cookie"]
     end
 
     subgraph Backend["Rust / Axum API"]
         R["routes"] --> H["handlers"] --> S["services"] --> M["models"]
         S --> AS["assistant: actions → authorization → executor"]
-        IDX["contract event indexer [planned]"]
-        TXB["unsigned tx builder [planned]"]
+        IDX["contract event indexer [implemented]"]
+        TXB["unsigned tx builder / verifier [implemented]"]
     end
 
     DB[("PostgreSQL")]
@@ -23,9 +24,13 @@ flowchart TB
     ESC["Escrow contract (Soroban)"]
     SAC["USDC Stellar Asset Contract"]
 
-    FE -- "REST/JSON" --> R
+    FE -- "same-origin JSON" --> BFF
+    BFF -- "bearer session" --> R
     S --> DB
-    FE -- "unsigned XDR" --> WAL -- "signed tx" --> RPC --> ESC --> SAC
+    FE -- "unsigned XDR" --> WAL
+    WAL -- "signed envelope" --> R
+    R -- "verify + submit" --> RPC
+    RPC --> ESC --> SAC
     TXB -- "simulate" --> RPC
     IDX -- "getEvents" --> RPC
     IDX --> DB
@@ -37,11 +42,13 @@ flowchart TB
 
 Next.js 16 App Router, TypeScript, Tailwind CSS 4.
 
-- **Pages**: `/` landing, `/dashboard`, `/trades/new`, `/trades/[id]`, `/transactions`.
+- **Pages**: `/` landing, `/login`, `/dashboard`, `/trades/new`, `/trades/[id]`, `/transactions`.
 - **Data loading** (`lib/trades.ts`): Server Components fetch from the API per request inside `<Suspense>` boundaries (required by Next 16 Cache Components). If the API is unreachable, pages show **demo data with a visible banner**. Live and demo data are never mixed. `?source=demo` forces demo mode.
-- **API client** (`lib/api.ts`): typed `fetch` wrapper that turns the API's error shape into `ApiError` (with field details) or `ApiUnreachableError`.
+- **API client** (`lib/api.ts`): typed `fetch` wrapper that turns the API's error shape into `ApiError` (with field details) or `ApiUnreachableError`. Browser requests go through same-origin Route Handlers.
+- **Wallet sign-in**: Freighter signs a SEP-53 challenge; the BFF stores the backend session in an HttpOnly, SameSite=Strict cookie. Browser JavaScript never receives the bearer token. Only G... Ed25519 accounts are supported.
 - **Types** (`types/`): mirror the Rust models by hand. Keep them in sync (see [API.md](API.md)).
-- **No wallet code yet.** Lifecycle actions are explained on the trade page, but no buttons are rendered for actions that cannot be performed.
+- **Escrow actions** (`components/TradeActions.tsx`): for the signed-in participant, the page calls the prepare endpoint, hands the returned unsigned envelope to Freighter's `signTransaction` with the network passphrase from the API, then posts the signed envelope to `/transactions/{id}/submit`. It shows pending/success/failure states and links the confirmed hash to Stellar Expert. The UI never decides that a transition happened; it re-reads contract state and refreshes server data.
+- **Transaction history** (`/transactions` and the trade page) reads live API records and only falls back to labelled demo data when the API is unreachable.
 
 ### Backend [implemented]
 
@@ -63,14 +70,18 @@ config/    environment configuration
 
 ### Database [implemented]
 
-One table, `trades`, plus a PostgreSQL enum `trade_status`. A `BEFORE UPDATE` trigger:
+PostgreSQL stores trades, transactions, users, challenges, and sessions, plus a
+`trade_status` enum. A `BEFORE UPDATE` trigger:
 
 - rejects any status change not in the allowed transition list, and
 - maintains `updated_at`.
 
-Participants are identified by Stellar address (G… account or C… contract) until a `users` table exists. Amounts are `NUMERIC(20,7)` to match Stellar's 7-decimal precision.
+Trade participants are identified by Stellar addresses. Sessions currently
+authenticate only G... Ed25519 accounts; C... smart-wallet addresses are not
+accepted as login identities. Amounts are `NUMERIC(20,7)` to match Stellar's
+7-decimal precision.
 
-### Smart contract [implemented, not deployed]
+### Smart contract [implemented, deployed to Testnet, API-integrated]
 
 See [SMART_CONTRACT_DESIGN.md](SMART_CONTRACT_DESIGN.md).
 
@@ -102,7 +113,62 @@ stateDiagram-v2
 | Rust | `TradeStatus::allowed_next` | Same rules for API logic and the assistant |
 | UI | `frontend/lib/lifecycle.ts` | Explanation only; never decides |
 
-**Why there is no "update status" endpoint.** Statuses after `CREATED` represent on-chain facts (funds deposited, released, refunded). The planned design is for the backend to *observe* the contract's `StatusChanged` events and record them, so a client can never claim a trade is funded when it isn't.
+## On-chain integration [implemented]
+
+**Mapping.** Each trade row stores `on_chain_trade_id`, `escrow_contract_id`,
+`token_contract_id`, `arbiter_id`, `delivery_confirmed` and
+`chain_updated_at`. The `create_trade` return value is not available through
+RPC, so the backend discovers the new id from the confirmed transaction's
+`status_changed` event and then reads contract storage.
+
+**Prepare.** For an action, the backend:
+
+1. checks the off-chain role and state (`chain_service::check_action`) before
+   spending simulation resources;
+2. fetches the actor account sequence and builds an `InvokeHostFunction`
+   transaction whose source is the actor;
+3. calls `simulateTransaction`, applies the returned footprint/fee/auth, and
+   rewrites the source's `Address` auth entry to `SourceAccount` so the single
+   wallet signature satisfies `require_auth`;
+4. stores the unsigned envelope and returns it with the network passphrase.
+
+**Sign and submit.** The wallet signs the exact envelope. The backend:
+
+1. decodes the signed envelope and requires the transaction body to be
+   byte-identical to the prepared body;
+2. requires the source account to be the authenticated session actor;
+3. verifies an Ed25519 signature from that actor over the network-bound
+   transaction hash;
+4. rejects a hash already recorded for a different transaction (unique
+   constraint), then sends it to Soroban RPC;
+5. polls `getTransaction`; only `SUCCESS` proceeds to reconciliation, while
+   `ERROR`/`FAILED` mark the transaction failed with the RPC error.
+
+**Reconcile.** On success the backend re-reads contract storage and checks
+buyer, seller, arbiter, token, amount, deadline and expected status. Only then
+does it advance PostgreSQL (through the legal transition path). `COMPLETED`
+therefore means the contract really released funds, not that a client claimed
+so.
+
+**Indexer.** A Tokio task polls `getEvents` for the configured contract with a
+persisted cursor and `last_ledger`. It inserts each RPC event id once into
+`contract_events` (unique key), decodes `status_changed` events, and applies the
+same idempotent reconciliation. If the cursor falls outside RPC retention, it
+resumes within the lookback window instead of stalling. This catches crashes,
+timeouts and direct wallet/CLI use.
+
+**Trust assumptions.** The backend never holds a signing key and never signs.
+It trusts the wallet for authorization, Soroban RPC for inclusion/status, and
+the deployed contract for authoritative state. It does not trust client-reported
+success, transaction hashes, or AI recommendations. The buyer's delivery
+confirmation is a human attestation; the arbiter is a single configured address;
+Testnet USDC has no real value.
+
+**Failure handling.** Preparation is superseded per (trade, kind, signer) so
+stale unsigned XDR cannot be replayed. Submission is idempotent: replaying a
+confirmed transaction id returns the recorded confirmation and hash; replaying
+a signed envelope that was already used elsewhere is rejected. A pending hash
+is retained so a retry can verify rather than double-submit.
 
 ## AI assistant
 
@@ -134,16 +200,27 @@ Design rules:
 
 **Delegated execution (future research).** Permission-limited automation, such as "auto-release if the buyer confirmed", should be built from smart-wallet **policy signers** that bound what can be signed (which contract, which function, which trade, maximum amount, expiry), not by giving an agent a key. See [PASSKEYS_AND_WALLETS.md](PASSKEYS_AND_WALLETS.md).
 
-**Known limitation.** Until wallet authentication exists, `actor` is self-declared. This is acceptable only because every outcome is read-only. Executing actions must not be added before authentication.
+**Authentication status.** The API verifies single-use SEP-53 Ed25519
+signatures for Stellar `G...` accounts and scopes trades/transactions to the
+authenticated address. The Next.js BFF keeps the bearer token in an HttpOnly,
+SameSite=Strict cookie. Smart-contract `C...` wallets and passkey authentication
+are not implemented. Assistant action requests derive the actor from the
+session; their output remains informational or unsigned.
 
-## Planned: on-chain integration
-
-1. **Unsigned transaction builder.** For a given trade and action, the API calls Stellar RPC `simulateTransaction`, assembles the footprint and fees, and returns base64 XDR. The frontend hands it to the wallet for signing and submission.
-2. **Event indexer.** A background task polls RPC `getEvents` for the escrow contract, persists events (with ledger, tx hash and event index for idempotency), and applies status transitions to `trades`. The DB trigger rejects any out-of-order transition.
-3. **Mapping.** Off-chain `trades.id` (UUID) ↔ on-chain `trade_id` (u64), plus `escrow_contract_id`, stored in new columns.
+**Lifecycle coupling.** The assistant remains read-only and unsigned. It can
+describe next steps and draft payment intents, but every state change goes
+through the wallet-signed prepare/submit flow above; the assistant cannot move
+funds.
 
 ## Configuration and secrets
 
 - Configuration comes from environment variables, loaded from the repo-root `.env` by `dotenvy`.
-- No variable exists for a signing key. Contract deployment uses the Stellar CLI keystore.
+- Required chain settings: `STELLAR_RPC_URL`, `STELLAR_NETWORK_PASSPHRASE`,
+  `ESCROW_CONTRACT_ID`, `USDC_CONTRACT_ID`, `ESCROW_TOKEN_SYMBOL`,
+  `ESCROW_TOKEN_DECIMALS`, `ESCROW_ARBITER_ADDRESS`. Optional:
+  `STELLAR_INCLUSION_FEE`, `STELLAR_INDEXER_INTERVAL_SECONDS`,
+  `STELLAR_INDEXER_LOOKBACK_LEDGERS`.
+- Chain writes fail closed when the contract, token or arbiter is missing. The
+  token address is never defaulted or guessed.
+- No variable exists for a signing key. Contract deployment uses the Stellar CLI keystore; user transactions are signed only in the wallet.
 - CORS is an explicit origin allowlist.

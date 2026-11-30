@@ -2,10 +2,12 @@
  * Server-side data loading with an honest fallback: if the API is down, pages
  * show demo data *and say so*. Live and demo data are never mixed.
  */
-import { ApiError, ApiUnreachableError, getTrade, listTrades } from "@/lib/api";
-import { demoTrades, isDemoId } from "@/lib/demo-data";
+import { ApiError, ApiUnreachableError, getTrade, listTrades, listTransactions } from "@/lib/api";
+import { demoTransactions, demoTrades, isDemoId } from "@/lib/demo-data";
 import { ACTIVE_STATUSES, FUNDED_STATUSES } from "@/lib/lifecycle";
 import type { Trade } from "@/types/trade";
+import type { Transaction } from "@/types/transaction";
+import { cookies } from "next/headers";
 
 export type DataSource = "live" | "demo";
 
@@ -22,7 +24,8 @@ export async function loadTrades(opts: { forceDemo?: boolean } = {}): Promise<Tr
     return { source: "demo", trades: demoTrades, total: demoTrades.length };
   }
   try {
-    const res = await listTrades({ limit: 100 });
+    const accessToken = (await cookies()).get("pactora_session")?.value;
+    const res = await listTrades({ limit: 100 }, accessToken);
     return { source: "live", trades: res.trades, total: res.total };
   } catch (err) {
     const fallbackReason =
@@ -51,7 +54,8 @@ export async function loadTrade(id: string): Promise<TradeResult> {
     return trade ? { kind: "found", source: "demo", trade } : { kind: "not_found" };
   }
   try {
-    return { kind: "found", source: "live", trade: await getTrade(id) };
+    const accessToken = (await cookies()).get("pactora_session")?.value;
+    return { kind: "found", source: "live", trade: await getTrade(id, accessToken) };
   } catch (err) {
     if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
       return { kind: "not_found" };
@@ -59,6 +63,56 @@ export async function loadTrade(id: string): Promise<TradeResult> {
     return {
       kind: "unavailable",
       message: err instanceof Error ? err.message : "Unknown error",
+    };
+  }
+}
+
+export interface TransactionsResult {
+  source: DataSource;
+  transactions: Transaction[];
+  fallbackReason?: string;
+}
+
+/** Loads the signed-in wallet's transactions across all of its trades. */
+export async function loadTransactions(): Promise<TransactionsResult> {
+  try {
+    const accessToken = (await cookies()).get("pactora_session")?.value;
+    const result = await listTransactions({ limit: 100 }, accessToken);
+    return { source: "live", transactions: result.transactions };
+  } catch (err) {
+    const fallbackReason =
+      err instanceof ApiUnreachableError
+        ? "The Pactora API is not reachable."
+        : err instanceof ApiError
+          ? `The API returned an error (${err.code}).`
+          : "Unexpected error loading transactions.";
+    return {
+      source: "demo",
+      transactions: demoTransactions,
+      fallbackReason,
+    };
+  }
+}
+
+export interface TradeTransactionsResult {
+  transactions: Transaction[];
+  /** Why transactions could not be loaded, if they could not. */
+  error?: string;
+}
+
+/** Loads the escrow transactions recorded for a live trade. */
+export async function loadTradeTransactions(tradeId: string): Promise<TradeTransactionsResult> {
+  if (isDemoId(tradeId)) {
+    return { transactions: [] };
+  }
+  try {
+    const accessToken = (await cookies()).get("pactora_session")?.value;
+    const result = await listTransactions({ trade_id: tradeId, limit: 50 }, accessToken);
+    return { transactions: result.transactions };
+  } catch (err) {
+    return {
+      transactions: [],
+      error: err instanceof ApiError ? err.message : "Transaction history is unavailable.",
     };
   }
 }

@@ -73,29 +73,59 @@ CREATED ──▶ ACCEPTED ──▶ FUNDED ──▶ SHIPPED ──▶ COMPLETE
 
 | Feature | Status |
 | --- | --- |
-| Trade records in PostgreSQL with create / list / get API | ✅ Implemented |
-| Trade lifecycle state machine (Rust, DB trigger, contract) | ✅ Implemented |
+| Trade records in PostgreSQL with wallet-authenticated, participant-scoped create / list / get API | ✅ Implemented |
+| Trade lifecycle state machine (Rust, DB trigger, contract) | ✅ Implemented and enforced on-chain |
 | Request validation, including checksum validation of Stellar addresses | ✅ Implemented |
-| Soroban escrow contract with authorization checks and unit tests | ✅ Implemented (unaudited, not deployed) |
-| Web app: landing, dashboard, create trade, trade details, transactions | ✅ Implemented (transactions page is demo data) |
-| AI assistant action layer (structured actions + authorization, no LLM) | 🟡 Foundation only |
-| Backend ↔ escrow contract integration (build/submit/index transactions) | ⏳ Planned |
-| USDC funding and settlement on Testnet | ⏳ Planned |
+| Soroban escrow contract with authorization checks and unit tests | ✅ Deployed to Testnet (unaudited) and connected to the API |
+| Web app: landing, wallet sign-in, dashboard, create trade, trade details, transactions | ✅ Implemented, including Freighter transaction signing |
+| AI assistant action layer (session-scoped structured actions, no LLM) | 🟡 Foundation only |
+| Backend ↔ escrow contract integration (prepare/submit/verify/index transactions) | ✅ Implemented |
+| USDC funding and settlement on Testnet | ✅ Verified end-to-end with real Testnet USDC |
 | Passkey smart-wallet onboarding | ⏳ Planned (requirements documented) |
-| User accounts and authentication | ⏳ Planned |
+| Freighter wallet sign-in for Stellar G... accounts | ✅ SEP-53 challenge flow; backend session held in HttpOnly cookie |
+| Passkey/contract-wallet authentication | ⏳ Planned |
 | LLM integration for the assistant | ⏳ Planned |
 
 ## Stellar integrations
 
 Pactora's design rests on four Stellar capabilities. Their real status today:
 
-### 1. Soroban smart contracts: *contract written and tested, not yet deployed or integrated*
+### 1. Soroban smart contracts: *deployed to Testnet and integrated*
 
-[`contracts/escrow`](contracts/escrow) implements `create_trade`, `accept_trade`, `fund_trade`, `mark_shipped`, `confirm_delivery`, `release_payment`, `initiate_dispute`, `refund_trade` and `cancel_trade`. Every transition checks both a signature (`require_auth`) and the caller's role, and invalid transitions are rejected. 22 unit tests cover success paths, unauthorized callers, missing signatures and illegal transitions. See [docs/SMART_CONTRACT_DESIGN.md](docs/SMART_CONTRACT_DESIGN.md).
+[`contracts/escrow`](contracts/escrow) implements `create_trade`, `accept_trade`, `fund_trade`, `mark_shipped`, `confirm_delivery`, `release_payment`, `initiate_dispute`, `refund_trade` and `cancel_trade`. Every transition checks both a signature (`require_auth`) and the caller's role, and invalid transitions are rejected. 23 unit tests cover success paths, unauthorized callers, missing signatures, insufficient balance and illegal transitions. The WASM was built using the verified Stellar CLI 25.2.0 release and deployed to Testnet as `CC2VEPUDIWAF76O3WLPBOF2KT5B5WM2KGY6B66KFGYMBS5N4HDHHQDNE` ([deployment transaction](https://stellar.expert/explorer/testnet/tx/34fe9955c7f497c5cae051262a4c4a140e0337fb737f01518205d37fdfa6baea)). The deployed WASM SHA-256 matches the current source. The contract has not been audited.
 
-### 2. Payments and stablecoins: *planned*
+The backend now simulates and assembles each call, returns unsigned XDR, verifies the wallet signature over the exact prepared body, submits it through Soroban RPC, waits for confirmation, and only then reconciles contract storage into PostgreSQL. A background indexer persists contract events idempotently and catches missed submissions. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#on-chain-integration-implemented).
 
-The escrow is token-agnostic (any SEP-41 token) and will use the **USDC Stellar Asset Contract on Testnet**. The API stores amounts as exact decimals with Stellar's 7-decimal precision. Transaction-hash tracking is designed but not yet built; the transaction history page shows demo data.
+### 2. Payments and stablecoins: *implemented on Testnet*
+
+The escrow is token-agnostic (any SEP-41 token), but this deployment is configured for the Circle-issued **Testnet USDC** asset:
+
+- Issuer: `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`
+- Stellar Asset Contract (SAC): `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`
+- SAC metadata queried on Testnet: `symbol = "USDC"`, `decimals = 7`
+
+These addresses are network-specific and must never be reused for Mainnet. The backend does not invent or default a token address: `USDC_CONTRACT_ID` is required, and the token symbol/decimals are explicit configuration. Amounts are stored as exact `NUMERIC(20,7)` decimals and converted to `i128` base units for the contract. The API records every prepared/submitted/confirmed transaction with its real Stellar hash; the transaction pages read live data and fall back to clearly labelled demo data only when the API is unreachable.
+
+**Real Testnet verification (2026-11-30, on-chain trade #7, 1.25 USDC):**
+
+| Step | Ledger | Transaction |
+| --- | --- | --- |
+| `create_trade` (buyer) | 6007948 | [`bebeada4…7fcf5`](https://stellar.expert/explorer/testnet/tx/bebeada4d19d8f7ceb4e147c1c3b0f8539e6a33fff1d6c7068b81976fe47fcf5) |
+| `accept_trade` (seller) | 6007949 | [`547190dd…9ce7f`](https://stellar.expert/explorer/testnet/tx/547190dd5a5ee1c25fea601c3c0599ff75435e36d3f9081a337d8b66d2e9ce7f) |
+| `fund_trade` (buyer) | 6007950 | [`b064e7b5…c41ad`](https://stellar.expert/explorer/testnet/tx/b064e7b5d9bf8834ddebadae72454f5016d8c4ae9324bc89522e93e01f0c41ad) |
+| `mark_shipped` (seller) | 6007951 | [`c6494cde…15534`](https://stellar.expert/explorer/testnet/tx/c6494cdeb7908914d479f75a6e0307012f1f40754e78c76b66a06e2f67415534) |
+| `confirm_delivery` (buyer) | 6007952 | [`e879fbfa…7ff30`](https://stellar.expert/explorer/testnet/tx/e879fbfa4de939b132a61d2512167ec043c45f277114b40666ca593b3ce7ff30) |
+| `release_payment` (buyer) | 6007953 | [`3b382fb0…0f770a3`](https://stellar.expert/explorer/testnet/tx/3b382fb060b24fa7a76c5c9c90afa803455a98dd2b356470ac4c382bd0f770a3) |
+
+Horizon reports every hash as successful, with buyer/seller source accounts as
+expected. The database ended at `COMPLETED`, contract storage at `Completed`, and
+the 23 indexed contract events were stored exactly once. The same run rejected
+wrong-role and wrong-state calls (buyer accepting, seller funding, accept after
+funding, release before shipment, release before delivery confirmation, repeat
+delivery confirmation, release after completion) and replayed a submitted
+envelope idempotently with the same hash.
+
+Horizon reports every hash as successful, with buyer/seller source accounts as expected. The database ended at `COMPLETED`, contract storage at `Completed`, and the 13 indexed contract events were stored exactly once.
 
 ### 3. Passkeys and smart wallets: *researched, not implemented*
 
@@ -122,10 +152,11 @@ The plan is passwordless onboarding with passkey-controlled smart wallets (contr
 flowchart LR
     subgraph Client["User device"]
         FE["Next.js frontend"]
-        W["Stellar wallet<br/>(passkey smart wallet, planned)"]
+        W["Freighter wallet<br/>(G... Ed25519 account)"]
     end
 
     subgraph Server["Pactora backend"]
+        BFF["Next.js same-origin BFF<br/>(HttpOnly session cookie)"]
         API["Rust / Axum API"]
         AI["AI trade assistant<br/>(structured actions)"]
         TOOLS["Restricted payment tools<br/>(drafts & unsigned intents only)"]
@@ -136,22 +167,25 @@ flowchart LR
 
     subgraph Stellar["Stellar network (Testnet)"]
         ESC["Soroban escrow contract"]
-        TOK["Stellar token contract<br/>(USDC SAC)"]
+        TOK["SEP-41 asset<br/>(Testnet USDC SAC)"]
     end
 
-    FE -->|"REST / JSON"| API
+    FE -->|"same-origin JSON"| BFF
+    BFF -->|"bearer session"| API
     API --> DB
-    FE -->|"build & request signature"| W
-    W -->|"signed transactions"| ESC
+    FE -->|"SEP-53 sign-in"| W
+    W -->|"signs prepared XDR"| FE
+    FE -->|"signed envelope"| API
+    API -->|"simulate + submit"| ESC
     ESC -->|"transfer"| TOK
     AI --> TOOLS --> AUTHZ --> API
-    ESC -. "events (planned indexing)" .-> API
+    ESC -. "events (indexed)" .-> API
 ```
 
 **Key decisions**
 
-- **The backend never holds user keys.** It records agreements and (in future) prepares unsigned transactions and indexes contract events. Users sign on their own device.
-- **The contract is the source of truth for money.** The database mirrors on-chain state for querying, and status changes will come from verified contract events, not from client claims. For that reason there is deliberately no "set status" endpoint.
+- **The backend never holds user keys.** It records agreements, prepares unsigned transactions, verifies the wallet's signature, submits the exact signed envelope, and indexes contract events. Users sign on their own device.
+- **The contract is the source of truth for money.** The database mirrors on-chain state for querying, and status changes come from verified contract storage and events, not from client claims. For that reason there is deliberately no "set status" endpoint.
 - **Defence in depth on state transitions.** The same lifecycle is enforced in Rust (`TradeStatus::allowed_next`), by a PostgreSQL trigger, and by the contract.
 
 More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -218,10 +252,11 @@ All configuration lives in the repo-root `.env`, created from [`.env.example`](.
 | `DATABASE_URL` | `postgres://pactora:…@localhost:5433/pactora` | Backend database connection |
 | `POSTGRES_PORT` | `5433` | Host port for the Docker database (avoids clashing with a local 5432) |
 | `BACKEND_HOST` / `BACKEND_PORT` | `127.0.0.1` / `8080` | API bind address |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated browser origins allowed to call the API |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated origins for direct browser API clients; normal frontend traffic uses the same-origin BFF |
 | `RUST_LOG` | `pactora_backend=info,tower_http=info` | Log filter |
 | `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8080` | API URL used by the frontend (copied to `frontend/.env.local`) |
-| `STELLAR_*`, `ESCROW_CONTRACT_ID`, `USDC_CONTRACT_ID` | (placeholders) | Reserved for the upcoming contract integration; not read yet |
+| `STELLAR_NETWORK` / `STELLAR_NETWORK_PASSPHRASE` | `testnet` / Testnet passphrase | Network configuration; passphrase binds wallet sign-in challenges |
+| `STELLAR_RPC_URL`, `ESCROW_CONTRACT_ID`, `USDC_CONTRACT_ID` | Testnet RPC / empty | Read into backend configuration, but not yet used for contract calls; only set token IDs after verifying the issuer |
 
 There is intentionally **no variable for a signing secret**. Deployer identities live in the Stellar CLI keystore.
 
@@ -233,7 +268,7 @@ make backend-run    # API on http://localhost:8080 (applies migrations on start)
 make frontend-dev   # Web app on http://localhost:3000
 ```
 
-If port 3000 is taken, run `make frontend-dev FRONTEND_PORT=3100` and add `http://localhost:3100` to `CORS_ALLOWED_ORIGINS`.
+If port 3000 is taken, run `make frontend-dev FRONTEND_PORT=3100`. The BFF keeps browser API traffic same-origin, so no CORS change is needed for the frontend.
 
 Quick check:
 
@@ -254,20 +289,36 @@ make check           # lint + test + production frontend build
 
 | Suite | Command | Count |
 | --- | --- | --- |
-| Escrow contract (soroban-sdk testutils) | `make contract-test` | 22 |
-| Backend unit tests (validation, state machine, assistant authorization) | `make backend-test` | 18 |
-| Backend HTTP integration tests (real PostgreSQL, isolated DB per test) | `make backend-test` | 9 |
+| Escrow contract (soroban-sdk testutils) | `make contract-test` | 23 |
+| Backend unit tests (validation, XDR, transaction assembly/signature checks, role/state rules, assistant authorization) | `make backend-test` | 37 |
+| Backend HTTP integration tests (real PostgreSQL, isolated DB per test) | `make backend-test` | 13 |
+| Real Testnet end-to-end run (`backend/examples/e2e.rs`) | `cargo run --example e2e` | full lifecycle + negative authorization + duplicate submission |
 
 Backend integration tests use `#[sqlx::test]`, which creates and drops a temporary database for each test, so `make db-up` must be running.
 
 ## Stellar Testnet setup
 
-The starter API does not talk to Stellar yet. These steps prepare for contract work:
+The escrow contract is deployed to Testnet and the API is configured to use it.
+The required variables are:
 
 ```bash
-# 1. Stellar CLI >= 25.2.0 is required by soroban-sdk 29
+STELLAR_NETWORK=testnet
+STELLAR_RPC_URL=https://soroban-testnet.stellar.org
+STELLAR_NETWORK_PASSPHRASE="Test SDF Network ; September 2015"
+ESCROW_CONTRACT_ID=CC2VEPUDIWAF76O3WLPBOF2KT5B5WM2KGY6B66KFGYMBS5N4HDHHQDNE
+USDC_CONTRACT_ID=CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
+ESCROW_TOKEN_SYMBOL=USDC
+ESCROW_TOKEN_DECIMALS=7
+ESCROW_ARBITER_ADDRESS=G...   # a third address, distinct from buyer and seller
+```
+
+Building a new contract instance:
+
+```bash
+# 1. Stellar CLI >= 25.2.0 is required by soroban-sdk 29.
+#    Install a prebuilt binary from the official release and verify its published digest:
+#    https://github.com/stellar/stellar-cli/releases/tag/v25.2.0
 stellar --version
-cargo install --locked stellar-cli    # or upgrade via your package manager
 
 # 2. Build the contract
 make contract-build                   # -> contracts/target/wasm32v1-none/release/pactora_escrow.wasm
@@ -275,18 +326,42 @@ make contract-build                   # -> contracts/target/wasm32v1-none/releas
 # 3. Create and fund a testnet deployer identity (stored in the CLI keystore, not in this repo)
 stellar keys generate pactora-deployer --network testnet --fund
 
-# 4. Deploy the escrow contract
+# 4. Deploy a new escrow instance only if you intend to create another contract.
 stellar contract deploy \
   --wasm contracts/target/wasm32v1-none/release/pactora_escrow.wasm \
   --source-account pactora-deployer \
-  --network testnet
+  --network testnet \
+  --alias pactora-escrow-v1-testnet
 
-# 5. Find the USDC Stellar Asset Contract id on testnet
-#    (get the current testnet USDC issuer from Circle's developer docs)
-stellar contract id asset --network testnet --asset USDC:<ISSUER_G_ADDRESS>
+# Current deployed test contract (already confirmed on Testnet):
+# CC2VEPUDIWAF76O3WLPBOF2KT5B5WM2KGY6B66KFGYMBS5N4HDHHQDNE
+
+# 5. Configure the token SAC only after verifying the issuer and querying the
+#    SAC's symbol/decimals on the target network.
 ```
 
-Put the resulting contract ids in `.env` (`ESCROW_CONTRACT_ID`, `USDC_CONTRACT_ID`) for the upcoming integration work.
+**Never invent a token address or reuse a Mainnet address on Testnet.** The
+backend fails closed when `USDC_CONTRACT_ID` or `ESCROW_ARBITER_ADDRESS` is
+missing, and it rejects lifecycle calls before simulation when the off-chain
+role/state is invalid.
+
+### Run the real Testnet lifecycle
+
+With the backend up and the three test identities funded (buyer, seller,
+arbiter), run the end-to-end client. It signs in with SEP-53, asks the backend to
+prepare every Soroban call, signs the exact XDR locally, submits it back, and
+asserts the database/contract end state. It also checks wrong-role and
+wrong-state rejections and duplicate-submission idempotency:
+
+```bash
+export BUYER_SECRET="$(stellar keys secret pactora-buyer)"
+export SELLER_SECRET="$(stellar keys secret pactora-seller)"
+export ARBITER_SECRET="$(stellar keys secret pactora-arbiter)"
+cargo run --manifest-path backend/Cargo.toml --example e2e
+```
+
+Secrets are read from the environment and never printed or stored by the
+backend.
 
 ## Current development status
 
@@ -294,18 +369,20 @@ Put the resulting contract ids in `.env` (`ESCROW_CONTRACT_ID`, `USDC_CONTRACT_I
 
 - `GET /health`, `GET /api/v1/trades`, `GET /api/v1/trades/{id}`, `POST /api/v1/trades` backed by PostgreSQL.
 - Validation with field-level errors; Stellar addresses are checksum-validated; amounts use exact decimals.
-- Trade lifecycle enforced in Rust and by a database trigger.
-- Soroban escrow contract with 22 passing unit tests.
+- Full lifecycle: prepare → Freighter sign → verify → submit → poll → reconcile contract storage → mirror status.
+- Idempotent contract-event indexer with a persisted cursor; event IDs are unique and replay-safe.
+- Real Testnet settlement in USDC, including role/state rejection and duplicate-submission replay checks.
+- Soroban escrow contract with 23 passing unit tests; backend with 37 unit + 13 HTTP integration tests.
 - `POST /api/v1/assistant/actions` with role- and status-based authorization (read-only outcomes).
 - Frontend pages wired to the live API, with honest demo-data fallback.
 
-**Mocked or incomplete**
+**Incomplete (not mocked as working)**
 
-- **Transaction history** is demo data; hashes are placeholders that do not exist on-chain.
-- **No authentication.** Anyone who can reach the API can create and read trades. The assistant's `actor` is self-declared.
-- **No on-chain integration.** Trades created via the API are not deployed to the escrow contract; status never advances past `CREATED` through the API.
-- **Contract WASM build** requires Stellar CLI ≥ 25.2.0; the contract has not been deployed to Testnet.
+- **Authentication is partial.** Freighter sign-in supports SEP-53 Ed25519 `G...` accounts; the Next.js BFF stores the backend session in an HttpOnly, SameSite=Strict cookie. `C...` smart wallets/passkeys are unsupported.
+- **Browser signing was verified with local Testnet keypairs, not an automated Freighter extension.** The client signs the exact backend-prepared XDR and posts it back; the browser uses the same `signTransaction` API. Freighter itself cannot be automated in this environment.
+- **Contract WASM build** requires Stellar CLI ≥ 25.2.0. The WASM has been built and the contract deployed to Testnet, but the environment's default CLI remains 25.0.0.
 - **Passkey wallets** and **LLM integration** are not implemented.
+- **The arbiter is a single trusted Testnet address.** There is no multi-arbiter or decentralised dispute process yet.
 
 ## Security considerations
 
@@ -313,9 +390,10 @@ Put the resulting contract ids in `.env` (`ESCROW_CONTRACT_ID`, `USDC_CONTRACT_I
 - **No custody of keys.** The backend has no access to private keys or seed phrases and never signs user transactions. Secret seeds (`S…`) are explicitly rejected as identifiers.
 - **No secrets in the repo.** `.env` and key material are git-ignored; `.env.example` contains placeholders only.
 - **The AI cannot move funds.** Assistant actions are a closed, typed set; outcomes are drafts or unsigned intents; every payment requires the user's wallet signature and the contract's own checks.
-- **No unchecked state changes.** There is no endpoint that sets trade status; transitions are validated in three layers.
+- **No unchecked state changes.** There is no endpoint that sets trade status. The backend prepares an exact XDR, verifies that the signed body is byte-identical, checks an Ed25519 signature from the session actor over the network-bound hash, submits it, waits for `SUCCESS`, and then re-reads contract storage before updating PostgreSQL. The DB trigger rejects illegal transitions.
+- **Trust assumptions.** The wallet is the only signer; the backend never holds a key. The backend trusts Soroban RPC for inclusion/status and the deployed contract for authoritative state. The buyer's delivery confirmation is a human attestation, not physical proof. The configured arbiter is a single trusted address. Testnet USDC is test value only.
 - **SQL injection.** All queries use bind parameters; sqlx 0.9 rejects runtime-built SQL strings at compile time.
-- **Known gaps before any real use:** authentication and per-user authorization, rate limiting, a contract audit, a real dispute-resolution process (the arbiter is a single trusted address), and verification of delivery beyond buyer attestation.
+- **Known gaps before any real use:** smart-wallet/passkey support, rate limiting, a contract audit, a decentralised dispute process, notification delivery, and verification of delivery beyond buyer attestation.
 
 Please report security issues privately to the maintainers rather than opening a public issue.
 
@@ -323,8 +401,8 @@ Please report security issues privately to the maintainers rather than opening a
 
 See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md). In short:
 
-1. **Foundation** (this release): API, database, contract, UI, assistant safety layer.
-2. **On-chain escrow on Testnet**: deploy the contract, prepare unsigned transactions in the API, index contract events into PostgreSQL.
+1. **Foundation**: API, database, contract, UI, assistant safety layer.
+2. **On-chain escrow on Testnet** (done): prepare unsigned transactions in the API, verify wallet signatures, submit, reconcile contract storage, and index events idempotently.
 3. **Wallets and identity**: passkey smart wallets, wallet-based authentication (SEP-10/SEP-45 style), per-user views.
 4. **Assistant**: LLM adapter over the existing structured actions, with user confirmation flows.
 5. **Hardening**: audit, dispute process, notifications, rate limiting, observability.

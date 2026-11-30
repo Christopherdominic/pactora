@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ButtonLink";
 import { ApiError, ApiUnreachableError, createTrade } from "@/lib/api";
 import { DEMO_ADDRESSES } from "@/lib/demo-data";
@@ -11,12 +12,13 @@ type FieldName = "buyer_id" | "seller_id" | "description" | "amount" | "delivery
 type Errors = Partial<Record<FieldName | "form", string>>;
 
 const ADDRESS_RE = /^[GC][A-Z2-7]{55}$/;
+const ACCOUNT_RE = /^G[A-Z2-7]{55}$/;
 
 /** Quick client-side checks for fast feedback. The API remains the source of truth. */
 function validate(v: Record<FieldName, string>): Errors {
   const e: Errors = {};
-  if (!ADDRESS_RE.test(v.buyer_id.trim()))
-    e.buyer_id = "Enter a Stellar address starting with G or C (56 characters).";
+  if (!ACCOUNT_RE.test(v.buyer_id.trim()))
+    e.buyer_id = "Sign in with a Stellar G… account to create a trade.";
   if (!ADDRESS_RE.test(v.seller_id.trim()))
     e.seller_id = "Enter a Stellar address starting with G or C (56 characters).";
   if (!e.seller_id && v.buyer_id.trim() === v.seller_id.trim())
@@ -40,6 +42,30 @@ export function CreateTradeForm({ defaultDeadline }: { defaultDeadline: string }
   });
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [walletAddress, setWalletAddress] = useState("");
+  const [sessionChecked, setSessionChecked] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json()) as { address?: string };
+      })
+      .then((session) => {
+        const address = session?.address;
+        if (!active || !address) return;
+        setWalletAddress(address);
+        setValues((current) => ({ ...current, buyer_id: address }));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setSessionChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const set = (name: FieldName) => (e: { target: { value: string } }) =>
     setValues((v) => ({ ...v, [name]: e.target.value }));
@@ -58,6 +84,10 @@ export function CreateTradeForm({ defaultDeadline }: { defaultDeadline: string }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!walletAddress) {
+      setErrors({ form: "Connect a Stellar wallet before creating a trade." });
+      return;
+    }
     const clientErrors = validate(values);
     setErrors(clientErrors);
     if (Object.keys(clientErrors).length) return;
@@ -106,6 +136,15 @@ export function CreateTradeForm({ defaultDeadline }: { defaultDeadline: string }
           {errors.form}
         </p>
       )}
+      {!walletAddress && sessionChecked && (
+        <p className="text-sm text-navy-600">
+          Your connected wallet is the buyer for new trades.{" "}
+          <Link href="/login" className="font-semibold underline">
+            Connect a wallet
+          </Link>
+          .
+        </p>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Field
@@ -118,7 +157,8 @@ export function CreateTradeForm({ defaultDeadline }: { defaultDeadline: string }
             id="buyer_id"
             value={values.buyer_id}
             onChange={set("buyer_id")}
-            placeholder="G… or C…"
+            readOnly={Boolean(walletAddress)}
+            placeholder={walletAddress || "Connect a Stellar wallet"}
             autoComplete="off"
             spellCheck={false}
             className={inputClass(errors.buyer_id) + " font-mono text-sm"}
@@ -199,7 +239,8 @@ export function CreateTradeForm({ defaultDeadline }: { defaultDeadline: string }
 
       <div className="rounded-lg border border-ivory-300 bg-ivory-50 px-4 py-3 text-sm text-navy-700">
         Creating a trade records the agreement in Pactora with status <strong>Created</strong>. No
-        funds move and nothing is signed. Escrow funding through a wallet is not implemented yet.
+        funds move yet. On the next screen you will sign the escrow registration in Freighter; the
+        seller then accepts and you fund the exact amount into the contract.
       </div>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">

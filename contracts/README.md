@@ -4,7 +4,10 @@ Cargo workspace for Pactora's Soroban smart contracts.
 
 | Contract | Description | Status |
 | --- | --- | --- |
-| [`escrow`](escrow) | Trade escrow: create, accept, fund, ship, confirm, release, dispute, refund, cancel | Unit-tested; **not audited, not deployed** |
+| [`escrow`](escrow) | Trade escrow: create, accept, fund, ship, confirm, release, dispute, refund, cancel | Unit-tested; deployed to Testnet; connected to the API; **not audited** |
+
+Testnet contract: `CC2VEPUDIWAF76O3WLPBOF2KT5B5WM2KGY6B66KFGYMBS5N4HDHHQDNE`.
+Deployment transaction: [34fe9955c7f497c5cae051262a4c4a140e0337fb737f01518205d37fdfa6baea](https://stellar.expert/explorer/testnet/tx/34fe9955c7f497c5cae051262a4c4a140e0337fb737f01518205d37fdfa6baea).
 
 ## Requirements
 
