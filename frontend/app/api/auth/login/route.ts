@@ -41,9 +41,16 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const response = NextResponse.json({ expires_at: result.expires_at });
+  // Only mark the cookie Secure when the browser is actually on HTTPS. A
+  // production build served over plain HTTP on a LAN address would otherwise
+  // set a cookie the browser silently drops, making sign-in look broken.
+  const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+  const isHttps = forwardedProtocol
+    ? forwardedProtocol === "https"
+    : new URL(request.url).protocol === "https:";
   response.cookies.set(SESSION_COOKIE, result.access_token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     sameSite: "strict",
     path: "/",
     expires: new Date(expiresAt),

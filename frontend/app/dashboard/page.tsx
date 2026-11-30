@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ButtonLink } from "@/components/ButtonLink";
 import { DataSourceBanner } from "@/components/DataSourceBanner";
 import { PageHeader } from "@/components/PageHeader";
+import { SignedOutNotice } from "@/components/SignedOutNotice";
 import { StatCard } from "@/components/StatCard";
 import { TradeTable } from "@/components/TradeTable";
 import { formatAmount } from "@/lib/format";
@@ -33,6 +34,13 @@ async function DashboardData({
 }) {
   const { source } = await searchParams;
   const result = await loadTrades({ forceDemo: source === "demo" });
+
+  if (result.source === "signed_out") {
+    return (
+      <SignedOutNotice what="your trades and escrow activity" demoHref="/dashboard?source=demo" />
+    );
+  }
+
   const stats = computeStats(result.trades);
 
   const volume = Object.entries(stats.volumeByAsset);

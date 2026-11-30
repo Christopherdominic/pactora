@@ -63,7 +63,16 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
   }
 
   const text = await res.text();
-  const body = text ? JSON.parse(text) : null;
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // A proxy or gateway may return HTML/plain text. Fall through to the
+      // generic status error instead of misreporting this as a network outage.
+      body = null;
+    }
+  }
 
   if (!res.ok) {
     const err = (body as ApiErrorBody | null)?.error;

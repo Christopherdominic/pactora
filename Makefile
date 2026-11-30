@@ -7,6 +7,9 @@
 SHELL := /bin/bash
 
 FRONTEND_PORT ?= 3000
+# Soroban contract builds need stellar-cli >= 25.2.0. Point this at a newer
+# binary if your default `stellar` is older.
+STELLAR ?= stellar
 
 .PHONY: help setup \
         db-up db-down db-reset db-migrate db-psql \
@@ -58,8 +61,8 @@ backend-lint: ## rustfmt check + clippy with warnings as errors
 contract-test: ## Run escrow contract unit tests
 	cd contracts && cargo test
 
-contract-build: ## Build the escrow WASM (needs stellar-cli >= 25.2.0)
-	cd contracts && stellar contract build
+contract-build: ## Build the escrow WASM (needs stellar-cli >= 25.2.0; override with STELLAR=)
+	cd contracts && $(STELLAR) contract build
 
 contract-lint: ## rustfmt check + clippy for contracts
 	cd contracts && cargo fmt --check && cargo clippy --all-targets -- -D warnings

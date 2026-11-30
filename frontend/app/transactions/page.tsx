@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { DataSourceBanner } from "@/components/DataSourceBanner";
 import { PageHeader } from "@/components/PageHeader";
+import { SignedOutNotice } from "@/components/SignedOutNotice";
 import { formatDateTime, formatMoney, shortHash } from "@/lib/format";
 import { loadTransactions } from "@/lib/trades";
 import type { TransactionKind, TransactionStatus } from "@/types/transaction";
@@ -46,7 +47,11 @@ export default function TransactionsPage() {
 }
 
 async function TransactionsContent() {
-  const { source, transactions, fallbackReason } = await loadTransactions();
+  const result = await loadTransactions();
+  if (result.source === "signed_out") {
+    return <SignedOutNotice what="your escrow transactions" />;
+  }
+  const { source, transactions, fallbackReason } = result;
   const explorer = "testnet";
 
   return (

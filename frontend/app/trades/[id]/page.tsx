@@ -6,6 +6,7 @@ import { Address } from "@/components/Address";
 import { ButtonLink } from "@/components/ButtonLink";
 import { DataSourceBanner } from "@/components/DataSourceBanner";
 import { LifecycleTimeline } from "@/components/LifecycleTimeline";
+import { SignedOutNotice } from "@/components/SignedOutNotice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TradeActions } from "@/components/TradeActions";
 import { formatDate, formatDateTime, formatMoney, shortHash } from "@/lib/format";
@@ -51,6 +52,9 @@ async function TradeDetail({ params }: { params: PageProps<"/trades/[id]">["para
   const result = await loadTrade(id);
 
   if (result.kind === "not_found") notFound();
+  if (result.kind === "signed_out") {
+    return <SignedOutNotice what="this trade" />;
+  }
   if (result.kind === "unavailable") {
     return (
       <div

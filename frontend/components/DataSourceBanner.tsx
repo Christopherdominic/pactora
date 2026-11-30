@@ -12,7 +12,10 @@ interface Props {
 export function DataSourceBanner({ source, fallbackReason, togglePath }: Props) {
   if (source === "live") {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-lime-500/40 bg-lime-300/25 px-4 py-2.5 text-sm text-navy-800">
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-lime-500/40 bg-lime-300/25 px-4 py-2.5 text-sm text-navy-800"
+        aria-live="polite"
+      >
         <span>
           <span className="mr-2 inline-block size-2 rounded-full bg-lime-500" aria-hidden="true" />
           Live data from the Pactora API (off-chain records; escrow is not yet connected).
@@ -32,7 +35,8 @@ export function DataSourceBanner({ source, fallbackReason, togglePath }: Props) 
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/40 bg-amber-50/50 px-4 py-2.5 text-sm text-amber-900"
+      aria-live="polite"
     >
       <span>
         <strong className="mr-1 font-semibold">Demo data.</strong>
