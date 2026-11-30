@@ -125,6 +125,15 @@ funding, release before shipment, release before delivery confirmation, repeat
 delivery confirmation, release after completion) and replayed a submitted
 envelope idempotently with the same hash.
 
+**Missed-event recovery (2026-11-30):** a separate trade (#8,
+`fe54dec3-880b-49f0-9b06-351865c6561a`) was registered through the API, then
+`accept_trade` was invoked directly with the Stellar CLI
+([`fd9fcd5e…f341`](https://stellar.expert/explorer/testnet/tx/fd9fcd5e2182eb49ec9fee65dfda10d3cfb9c26b9e5fb13827b42fcbee25f341),
+ledger 6010394) without telling the backend. The indexer detected the
+`status_changed` event and moved the database from `CREATED` to `ACCEPTED`
+within one polling interval, proving that contract events — not only backend
+submissions — drive synchronization.
+
 Horizon reports every hash as successful, with buyer/seller source accounts as expected. The database ended at `COMPLETED`, contract storage at `Completed`, and the 13 indexed contract events were stored exactly once.
 
 ### 3. Passkeys and smart wallets: *researched, not implemented*
@@ -362,6 +371,11 @@ cargo run --manifest-path backend/Cargo.toml --example e2e
 
 Secrets are read from the environment and never printed or stored by the
 backend.
+
+Set `E2E_STOP_AFTER=create` to register the trade on-chain and stop. The
+remaining steps can then be driven directly from the Stellar CLI (for example
+`stellar contract invoke --source pactora-seller -- accept_trade --trade_id N`)
+to verify that the indexer reconciles events the backend never submitted.
 
 ## Current development status
 

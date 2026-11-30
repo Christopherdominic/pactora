@@ -155,7 +155,10 @@ persisted cursor and `last_ledger`. It inserts each RPC event id once into
 `contract_events` (unique key), decodes `status_changed` events, and applies the
 same idempotent reconciliation. If the cursor falls outside RPC retention, it
 resumes within the lookback window instead of stalling. This catches crashes,
-timeouts and direct wallet/CLI use.
+timeouts and direct wallet/CLI use. A bounded sweep of active trades also
+re-reads contract storage, covering functions such as `confirm_delivery` that do
+not emit an event. A direct Stellar CLI `accept_trade` was observed moving the
+database from `CREATED` to `ACCEPTED` within one polling interval.
 
 **Trust assumptions.** The backend never holds a signing key and never signs.
 It trusts the wallet for authorization, Soroban RPC for inclusion/status, and

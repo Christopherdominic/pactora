@@ -290,6 +290,14 @@ async fn main() -> Result<(), Error> {
     )
     .await?;
 
+    // Diagnostic hook: stop after the trade is registered on-chain. This is
+    // used to drive the remaining steps from a wallet/CLI and confirm the
+    // background indexer catches events the backend never submitted.
+    if std::env::var("E2E_STOP_AFTER").ok().as_deref() == Some("create") {
+        println!("  stopping after escrow creation; trade {trade_id}");
+        return Ok(());
+    }
+
     // Authorization checks: wrong wallet, wrong state. These fail before any
     // simulation or signing, and must not change the trade.
     expect_rejected(
