@@ -53,11 +53,38 @@ impl Config {
             .unwrap_or_else(|_| "Test SDF Network ; September 2015".into());
         let escrow_arbiter_address = env::var("ESCROW_ARBITER_ADDRESS").unwrap_or_default();
 
+        // Managed platforms (Render, Railway, Fly, Heroku) inject a dynamic
+        // `PORT` and expect the process to bind `0.0.0.0`. Honour explicit
+        // `BACKEND_HOST`/`BACKEND_PORT` overrides, otherwise fall back to the
+        // platform port and a public bind when one is present, and to the local
+        // loopback defaults when it is not.
+        let platform_port = env::var("PORT").ok();
+        let host = env::var("BACKEND_HOST").unwrap_or_else(|_| {
+            if platform_port.is_some() {
+                "0.0.0.0".into()
+            } else {
+                "127.0.0.1".into()
+            }
+        });
+        let port = match env::var("BACKEND_PORT") {
+            Ok(raw) => raw.parse::<u16>().map_err(|e| ConfigError::Invalid {
+                name: "BACKEND_PORT",
+                reason: e.to_string(),
+            })?,
+            Err(_) => match platform_port {
+                Some(raw) => raw.parse::<u16>().map_err(|e| ConfigError::Invalid {
+                    name: "PORT",
+                    reason: e.to_string(),
+                })?,
+                None => 8080,
+            },
+        };
+
         Ok(Self {
             database_url,
             database_max_connections: parse_or("DATABASE_MAX_CONNECTIONS", 10)?,
-            host: env::var("BACKEND_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
-            port: parse_or("BACKEND_PORT", 8080)?,
+            host,
+            port,
             cors_allowed_origins: env::var("CORS_ALLOWED_ORIGINS")
                 .unwrap_or_else(|_| "http://localhost:3000".into())
                 .split(',')
