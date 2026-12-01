@@ -73,7 +73,10 @@ export function CreateTradeForm({ defaultDeadline }: { defaultDeadline: string }
   function fillSample() {
     setValues((v) => ({
       ...v,
-      buyer_id: DEMO_ADDRESSES.buyer,
+      // The authenticated wallet is always the buyer. Keep it when signed in so
+      // the sample data matches the session; fall back to the demo buyer only
+      // when there is no connected wallet.
+      buyer_id: walletAddress || DEMO_ADDRESSES.buyer,
       seller_id: DEMO_ADDRESSES.seller,
       description: v.description || "250 bags of dried hibiscus (zobo) leaves, Kano to Accra",
       amount: v.amount || "3250.00",
