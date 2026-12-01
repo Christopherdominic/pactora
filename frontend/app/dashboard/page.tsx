@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
         title="Dashboard"
         description="Your trades, escrow volume and what needs attention."
@@ -45,7 +45,7 @@ async function DashboardData({
 
   const volume = Object.entries(stats.volumeByAsset);
   const volumeText = volume.length
-    ? volume.map(([asset, n]) => `${formatAmount(String(n))} ${asset}`).join(" · ")
+    ? volume.map(([asset, n]) => `${formatAmount(String(n))} ${asset}`).join(", ")
     : "0.00 USDC";
 
   const recent = [...result.trades]
@@ -60,7 +60,7 @@ async function DashboardData({
         togglePath="/dashboard"
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <dl className="grid divide-y divide-ivory-300 border-y border-ivory-300 md:grid-cols-3 md:divide-x md:divide-y-0 dark:divide-navy-700 dark:border-navy-700">
         <StatCard
           label="Active trades"
           value={String(stats.activeTrades)}
@@ -77,14 +77,16 @@ async function DashboardData({
           value={String(stats.pendingConfirmations)}
           hint="Shipped, awaiting buyer delivery confirmation"
         />
-      </div>
+      </dl>
 
-      <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Recent trade activity</h2>
+      <section className="flex flex-col gap-5">
+        <h2 className="font-heading text-xl font-semibold text-navy-900 dark:text-ivory-50">
+          Recent trade activity
+        </h2>
         {recent.length ? (
           <TradeTable trades={recent} />
         ) : (
-          <div className="rounded-xl border border-dashed border-ivory-300 bg-ivory-50 p-10 text-center">
+          <div className="border-y border-ivory-300 py-10 text-center dark:border-navy-700">
             <p className="font-medium">No trades yet</p>
             <p className="mt-1 text-sm text-navy-500">
               Create your first trade, or look around with demo data.
@@ -105,13 +107,13 @@ async function DashboardData({
 function DashboardSkeleton() {
   return (
     <div className="flex animate-pulse flex-col gap-8" aria-label="Loading dashboard">
-      <div className="h-10 rounded-lg bg-ivory-200" />
+      <div className="h-10 bg-ivory-200" />
       <div className="grid gap-4 sm:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-28 rounded-xl bg-ivory-200" />
+          <div key={i} className="h-28 bg-ivory-200" />
         ))}
       </div>
-      <div className="h-64 rounded-xl bg-ivory-200" />
+      <div className="h-64 bg-ivory-200" />
     </div>
   );
 }

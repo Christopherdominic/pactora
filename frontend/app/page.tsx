@@ -1,25 +1,31 @@
+import Image from "next/image";
+
 import { ButtonLink } from "@/components/ButtonLink";
 
 const STEPS = [
   {
-    title: "Agree terms",
-    body: "Buyer and seller record the goods, price in USDC and a delivery deadline.",
+    title: "Agree the terms",
+    body: "Set the goods, price, delivery deadline and release conditions together.",
   },
   {
-    title: "Lock payment",
-    body: "The buyer funds a Soroban escrow contract. Neither side can take the money alone.",
+    title: "Fund escrow",
+    body: "The buyer locks the payment in a Soroban contract. Neither party can take it alone.",
   },
   {
-    title: "Ship & confirm",
-    body: "The seller marks the goods shipped; the buyer confirms they arrived as agreed.",
+    title: "Deliver the goods",
+    body: "The seller ships. The buyer confirms delivery against the terms.",
   },
   {
     title: "Settle",
-    body: "Escrow releases payment to the seller, or refunds the buyer under the agreed rules.",
+    body: "Payment is released, or handled under the agreed refund and dispute rules.",
   },
 ];
 
-const FEATURES: { title: string; body: string; status: "Built" | "In progress" | "Planned" }[] = [
+const FEATURES: {
+  title: string;
+  body: string;
+  status: "Built" | "In progress" | "Planned";
+}[] = [
   {
     title: "Soroban escrow contract",
     body: "Create, accept, fund, ship, confirm, release, dispute and refund, with authorization checks on every step.",
@@ -77,44 +83,78 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-navy-700 bg-navy-950/60 p-6 shadow-2xl">
-            <p className="text-xs font-medium uppercase tracking-wider text-navy-300">
-              Example escrow <span className="text-amber-300">(illustration)</span>
-            </p>
-            <p className="mt-3 text-lg font-medium">400 bags of cocoa beans, Kumasi → Lagos</p>
-            <p className="mt-1 text-3xl font-semibold tabular-nums text-lime-400">18,400.00 USDC</p>
-            <ol className="mt-6 space-y-3 text-sm">
-              {["Terms agreed", "Seller accepted", "Escrow funded", "Goods shipped"].map((s) => (
-                <li key={s} className="flex items-center gap-3">
-                  <span className="flex size-5 items-center justify-center rounded-full bg-lime-400 text-[10px] font-bold text-navy-950">
+          <figure className="relative min-h-96 overflow-hidden rounded-2xl border border-navy-700 bg-navy-950 shadow-2xl">
+            <Image
+              src="/images/cargo-port.jpg"
+              alt="Container ship carrying cargo between international ports"
+              fill
+              sizes="(max-width: 1024px) 100vw, 42vw"
+              className="object-cover"
+              priority
+            />
+            <div className="absolute inset-0 bg-navy-950/45" />
+            <figcaption className="absolute inset-x-0 bottom-0 m-4 rounded-xl border border-white/15 bg-navy-950/90 p-5 backdrop-blur-sm">
+              <p className="text-xs font-medium uppercase tracking-wider text-navy-300">
+                Example escrow <span className="text-amber-300">(illustration)</span>
+              </p>
+              <p className="mt-2 text-base font-medium">400 bags of cocoa beans, Kumasi → Lagos</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-lime-400">
+                18,400.00 USDC
+              </p>
+              <ol className="mt-4 grid grid-cols-2 gap-2 text-xs sm:text-sm">
+                <li className="flex items-center gap-2">
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-lime-400 text-[9px] font-bold text-navy-950">
                     ✓
                   </span>
-                  {s}
+                  Terms agreed
                 </li>
-              ))}
-              <li className="flex items-center gap-3 text-navy-300">
-                <span className="size-5 rounded-full border-2 border-dashed border-navy-500" />
-                Buyer confirms delivery → payment released
-              </li>
-            </ol>
-          </div>
+                <li className="flex items-center gap-2">
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-lime-400 text-[9px] font-bold text-navy-950">
+                    ✓
+                  </span>
+                  Seller accepted
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-lime-400 text-[9px] font-bold text-navy-950">
+                    ✓
+                  </span>
+                  Escrow funded
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-lime-400 text-[9px] font-bold text-navy-950">
+                    ✓
+                  </span>
+                  Goods shipped
+                </li>
+              </ol>
+            </figcaption>
+          </figure>
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div className="grid gap-10 md:grid-cols-2">
+        <div className="grid items-center gap-10 md:grid-cols-2">
           <div>
             <h2 className="text-sm font-semibold uppercase tracking-wider text-lime-ink">
               The problem
             </h2>
             <p className="mt-3 text-2xl font-semibold tracking-tight">
-              Cross-border SMEs pay into the dark.
+              Cross-border SME business pay into the dark.
             </p>
             <p className="mt-3 leading-relaxed text-navy-600">
               Buyers risk paying for goods that never arrive. Sellers risk shipping without being
-              paid. Traditional rails move money, but they don&apos;t tie the payment to whether the
+              paid. Traditional rails move money, but they do not tie the payment to whether the
               commercial agreement was honoured.
             </p>
+            <figure className="relative mt-6 aspect-[3/2] overflow-hidden rounded-xl border border-ivory-300 bg-ivory-200">
+              <Image
+                src="/images/trade-logistics.jpg"
+                alt="Workers coordinating goods in a modern trade warehouse"
+                fill
+                sizes="(max-width: 768px) 100vw, 50vw"
+                className="object-cover"
+              />
+            </figure>
           </div>
           <div>
             <h2 className="text-sm font-semibold uppercase tracking-wider text-lime-ink">

@@ -7,18 +7,18 @@ interface Props {
 
 export function StatCard({ label, value, hint, accent = false }: Props) {
   return (
-    <div
-      className={`rounded-xl border p-5 ${
-        accent
-          ? "border-navy-800 bg-navy-900 text-ivory-50"
-          : "border-ivory-300 bg-ivory-50 text-navy-900"
-      }`}
-    >
-      <p className={`text-sm font-medium ${accent ? "text-navy-300" : "text-navy-500"}`}>{label}</p>
-      <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
-      {hint && (
-        <p className={`mt-1 text-xs ${accent ? "text-lime-300" : "text-navy-500"}`}>{hint}</p>
-      )}
+    <div className="py-4 sm:border-r sm:border-ivory-300 sm:px-5 sm:first:pl-0 sm:last:border-r-0 sm:dark:border-navy-700">
+      <dt
+        className={`text-sm font-medium ${
+          accent ? "text-lime-ink dark:text-lime-300" : "text-navy-500 dark:text-navy-300"
+        }`}
+      >
+        {label}
+      </dt>
+      <dd className="mt-2 whitespace-nowrap font-heading text-2xl font-semibold tracking-tight tabular-nums text-navy-900 dark:text-ivory-50 lg:text-3xl">
+        {value}
+      </dd>
+      {hint && <p className="mt-1 text-xs leading-5 text-navy-500 dark:text-navy-300">{hint}</p>}
     </div>
   );
 }
