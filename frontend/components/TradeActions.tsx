@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { buttonClasses } from "@/components/ButtonLink";
 import {
   ApiError,
+  getTrade,
   getTradeChain,
   prepareChainAction,
   prepareEscrowCreation,
@@ -192,8 +193,53 @@ export function TradeActions({ trade }: { trade: Trade }) {
   const [address, setAddress] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ phase: "idle", message: "" });
+  const [registeredTrade, setRegisteredTrade] = useState<Trade | null>(null);
+  const [tradeRefreshError, setTradeRefreshError] = useState("");
   const [chain, setChain] = useState<ChainStateResponse | null>(null);
   const [chainError, setChainError] = useState("");
+
+  useEffect(() => {
+    if (
+      registeredTrade ||
+      trade.status !== "CREATED" ||
+      (trade.on_chain_trade_id !== null && trade.on_chain_trade_id !== undefined)
+    ) {
+      return;
+    }
+
+    let active = true;
+    let checking = false;
+    const refreshRegistration = async () => {
+      if (!active || document.visibilityState !== "visible" || checking) return;
+      checking = true;
+      try {
+        const latest = await getTrade(trade.id);
+        if (!active) return;
+        setTradeRefreshError("");
+        if (latest.on_chain_trade_id !== null && latest.on_chain_trade_id !== undefined) {
+          setRegisteredTrade(latest);
+          router.refresh();
+        }
+      } catch (err) {
+        if (active) {
+          setTradeRefreshError(
+            err instanceof Error ? err.message : "Could not check escrow registration status.",
+          );
+        }
+      } finally {
+        checking = false;
+      }
+    };
+
+    void refreshRegistration();
+    const interval = window.setInterval(() => void refreshRegistration(), 5_000);
+    document.addEventListener("visibilitychange", refreshRegistration);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshRegistration);
+    };
+  }, [registeredTrade, router, trade.id, trade.on_chain_trade_id, trade.status]);
 
   const loadChain = useCallback(async () => {
     try {
@@ -300,22 +346,39 @@ export function TradeActions({ trade }: { trade: Trade }) {
     }
   }
 
-  const actions = address ? actionsFor(trade, address) : [];
+  const displayTrade =
+    trade.on_chain_trade_id !== null && trade.on_chain_trade_id !== undefined
+      ? trade
+      : (registeredTrade ?? trade);
+  const actions = address ? actionsFor(displayTrade, address) : [];
   const busy =
     outcome.phase === "preparing" || outcome.phase === "signing" || outcome.phase === "submitting";
-  const registered = trade.on_chain_trade_id !== null && trade.on_chain_trade_id !== undefined;
-  const explorer = trade.network === "mainnet" ? "public" : "testnet";
+  const registered =
+    displayTrade.on_chain_trade_id !== null && displayTrade.on_chain_trade_id !== undefined;
+  const explorer = displayTrade.network === "mainnet" ? "public" : "testnet";
 
   return (
     <section className="rounded-2xl border border-ivory-300 bg-ivory-50 p-6">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="font-semibold">Escrow actions</h2>
         <span className="text-xs text-navy-500">
-          {registered ? `On-chain trade #${trade.on_chain_trade_id}` : "Not registered on-chain"}
+          {registered
+            ? `On-chain trade #${displayTrade.on_chain_trade_id}`
+            : "Not registered on-chain"}
         </span>
       </div>
 
       {sessionError && <p className="mt-3 text-sm text-rose-700">{sessionError}</p>}
+      {!registered && !tradeRefreshError && (
+        <p role="status" className="mt-3 text-xs text-navy-500">
+          Checking for escrow registration automatically…
+        </p>
+      )}
+      {tradeRefreshError && (
+        <p role="alert" className="mt-3 text-xs text-rose-700">
+          Could not check for escrow registration: {tradeRefreshError}
+        </p>
+      )}
 
       {!address ? (
         <p className="mt-4 text-sm text-navy-600">Checking your wallet session…</p>
