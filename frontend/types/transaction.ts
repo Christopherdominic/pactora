@@ -44,7 +44,7 @@ export interface TransactionListResponse {
 /** Response from the backend's lifecycle preparation endpoints. */
 export interface PreparedTransaction {
   transaction: Transaction;
-  /** Base64 `TransactionEnvelope` with no signatures, to hand to Freighter. */
+  /** Base64 `TransactionEnvelope` with no signatures, to hand to the connected wallet. */
   unsigned_xdr: string;
   network_passphrase: string;
   escrow_contract_id: string;

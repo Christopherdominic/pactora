@@ -23,9 +23,9 @@ const KIND_LABEL: Record<TransactionKind, string> = {
 };
 
 const STATUS_STYLE: Record<TransactionStatus, string> = {
-  CONFIRMED: "text-lime-ink",
-  PENDING: "text-amber-700",
-  FAILED: "text-rose-700",
+  CONFIRMED: "text-lime-ink dark:text-lime-300",
+  PENDING: "text-amber-700 dark:text-amber-300",
+  FAILED: "text-rose-700 dark:text-rose-300",
 };
 
 /**
@@ -39,7 +39,7 @@ export default function TransactionsPage() {
         title="Transaction history"
         description="On-chain escrow funding, releases and refunds for your trades."
       />
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-ivory-200" />}>
+      <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-ivory-200 dark:bg-navy-800" />}>
         <TransactionsContent />
       </Suspense>
     </div>
@@ -59,13 +59,13 @@ async function TransactionsContent() {
       {source === "demo" && <DataSourceBanner source="demo" fallbackReason={fallbackReason} />}
 
       {transactions.length === 0 ? (
-        <div className="rounded-xl border border-ivory-300 bg-ivory-50 p-8 text-sm text-navy-600">
+        <div className="rounded-xl border border-ivory-300 bg-ivory-50 p-8 text-sm text-navy-600 dark:border-navy-700 dark:bg-navy-900 dark:text-navy-300">
           No transactions yet. Open a trade and sign its first escrow action to see it here.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-ivory-300 bg-ivory-50">
+        <div className="overflow-x-auto rounded-xl border border-ivory-300 bg-ivory-50 dark:border-navy-700 dark:bg-navy-900">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-ivory-300 bg-ivory-200/60 text-xs uppercase tracking-wide text-navy-500">
+            <thead className="border-b border-ivory-300 bg-ivory-200/60 text-xs uppercase tracking-wide text-navy-500 dark:border-navy-700 dark:bg-navy-800 dark:text-navy-300">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Type
@@ -87,7 +87,7 @@ async function TransactionsContent() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-ivory-200">
+            <tbody className="divide-y divide-ivory-200 dark:divide-navy-700">
               {transactions.map((tx) => (
                 <tr key={tx.id}>
                   <td className="px-4 py-3 font-medium">{KIND_LABEL[tx.kind]}</td>
@@ -108,7 +108,7 @@ async function TransactionsContent() {
                   >
                     {tx.status.charAt(0) + tx.status.slice(1).toLowerCase()}
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs text-navy-600">
+                  <td className="px-4 py-3 font-mono text-xs text-navy-600 dark:text-navy-300">
                     {tx.tx_hash ? (
                       <Link
                         href={`https://stellar.expert/explorer/${explorer}/tx/${tx.tx_hash}`}
@@ -120,10 +120,10 @@ async function TransactionsContent() {
                         {shortHash(tx.tx_hash)} ↗
                       </Link>
                     ) : (
-                      <span className="text-navy-500">Not submitted</span>
+                      <span className="text-navy-500 dark:text-navy-300">Not submitted</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-navy-500">
+                  <td className="px-4 py-3 whitespace-nowrap text-navy-500 dark:text-navy-300">
                     {formatDateTime(tx.updated_at ?? tx.created_at)}
                   </td>
                 </tr>

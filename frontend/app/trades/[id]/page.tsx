@@ -140,8 +140,8 @@ async function TradeDetail({ params }: { params: PageProps<"/trades/[id]">["para
           )}
           <p className="rounded-lg bg-ivory-200 px-3 py-2 text-xs leading-relaxed text-navy-700">
             Every state change is a Soroban contract call signed by the responsible wallet in
-            Freighter. Pactora never holds your keys and only records a status after the transaction
-            is confirmed on-chain.
+            Freighter or LOBSTR. Pactora never holds your keys and only records a status after the
+            transaction is confirmed on-chain.
           </p>
         </section>
       </div>

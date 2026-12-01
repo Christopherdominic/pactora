@@ -54,7 +54,7 @@ export function WalletSession() {
   }
 
   if (!checked) {
-    return <span className="px-3 py-2 text-xs text-navy-500">Checking wallet…</span>;
+    return <span className="px-3 py-2 text-xs text-navy-500 dark:text-navy-300">Checking wallet…</span>;
   }
 
   if (!session) {
@@ -63,14 +63,14 @@ export function WalletSession() {
         <Link href="/login" className={buttonClasses("secondary")}>
           Connect wallet
         </Link>
-        {error && <span className="text-xs text-rose-700">{error}</span>}
+        {error && <span className="text-xs text-rose-700 dark:text-rose-300">{error}</span>}
       </div>
     );
   }
 
   return (
     <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center">
-      <span className="max-w-36 truncate rounded-md bg-ivory-200 px-3 py-2 font-mono text-xs text-navy-700">
+      <span className="max-w-36 truncate rounded-md bg-ivory-200 px-3 py-2 font-mono text-xs text-navy-700 dark:bg-navy-800 dark:text-navy-300">
         {session.address}
       </span>
       <button
@@ -82,7 +82,7 @@ export function WalletSession() {
         {signingOut ? "Signing out…" : "Sign out"}
       </button>
       {error && (
-        <span role="alert" className="text-xs text-rose-700">
+        <span role="alert" className="text-xs text-rose-700 dark:text-rose-300">
           {error}
         </span>
       )}

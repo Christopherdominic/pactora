@@ -77,12 +77,12 @@ CREATED ──▶ ACCEPTED ──▶ FUNDED ──▶ SHIPPED ──▶ COMPLETE
 | Trade lifecycle state machine (Rust, DB trigger, contract) | ✅ Implemented and enforced on-chain |
 | Request validation, including checksum validation of Stellar addresses | ✅ Implemented |
 | Soroban escrow contract with authorization checks and unit tests | ✅ Deployed to Testnet (unaudited) and connected to the API |
-| Web app: landing, wallet sign-in, dashboard, create trade, trade details, transactions | ✅ Implemented, including Freighter transaction signing |
+| Web app: landing, wallet sign-in, dashboard, create trade, trade details, transactions | ✅ Implemented, including Freighter and LOBSTR transaction signing |
 | AI assistant action layer (session-scoped structured actions, no LLM) | 🟡 Foundation only |
 | Backend ↔ escrow contract integration (prepare/submit/verify/index transactions) | ✅ Implemented |
 | USDC funding and settlement on Testnet | ✅ Verified end-to-end with real Testnet USDC |
 | Passkey smart-wallet onboarding | ⏳ Planned (requirements documented) |
-| Freighter wallet sign-in for Stellar G... accounts | ✅ SEP-53 challenge flow; backend session held in HttpOnly cookie |
+| Freighter and LOBSTR wallet sign-in for Stellar G... accounts | ✅ SEP-53 challenge flow; backend session held in HttpOnly cookie |
 | Passkey/contract-wallet authentication | ⏳ Planned |
 | LLM integration for the assistant | ⏳ Planned |
 
@@ -161,7 +161,7 @@ The plan is passwordless onboarding with passkey-controlled smart wallets (contr
 flowchart LR
     subgraph Client["User device"]
         FE["Next.js frontend"]
-        W["Freighter wallet<br/>(G... Ed25519 account)"]
+        W["Freighter or LOBSTR wallet<br/>(G... Ed25519 account)"]
     end
 
     subgraph Server["Pactora backend"]
@@ -383,7 +383,7 @@ to verify that the indexer reconciles events the backend never submitted.
 
 - `GET /health`, `GET /api/v1/trades`, `GET /api/v1/trades/{id}`, `POST /api/v1/trades` backed by PostgreSQL.
 - Validation with field-level errors; Stellar addresses are checksum-validated; amounts use exact decimals.
-- Full lifecycle: prepare → Freighter sign → verify → submit → poll → reconcile contract storage → mirror status.
+- Full lifecycle: prepare → wallet sign → verify → submit → poll → reconcile contract storage → mirror status.
 - Idempotent contract-event indexer with a persisted cursor; event IDs are unique and replay-safe.
 - Real Testnet settlement in USDC, including role/state rejection and duplicate-submission replay checks.
 - Soroban escrow contract with 23 passing unit tests; backend with 37 unit + 13 HTTP integration tests.
@@ -392,8 +392,8 @@ to verify that the indexer reconciles events the backend never submitted.
 
 **Incomplete (not mocked as working)**
 
-- **Authentication is partial.** Freighter sign-in supports SEP-53 Ed25519 `G...` accounts; the Next.js BFF stores the backend session in an HttpOnly, SameSite=Strict cookie. `C...` smart wallets/passkeys are unsupported.
-- **Browser signing was verified with local Testnet keypairs, not an automated Freighter extension.** The client signs the exact backend-prepared XDR and posts it back; the browser uses the same `signTransaction` API. Freighter itself cannot be automated in this environment.
+- **Authentication is partial.** Freighter and LOBSTR sign-in support SEP-53 Ed25519 `G...` accounts; the Next.js BFF stores the backend session in an HttpOnly, SameSite=Strict cookie. `C...` smart wallets/passkeys are unsupported.
+- **Browser signing was verified with local Testnet keypairs, not automated wallet extensions.** The client signs the exact backend-prepared XDR and posts it back; wallet-extension signing cannot be automated in this environment.
 - **Contract WASM build** requires Stellar CLI ≥ 25.2.0. The WASM has been built and the contract deployed to Testnet, but the environment's default CLI remains 25.0.0.
 - **Passkey wallets** and **LLM integration** are not implemented.
 - **The arbiter is a single trusted Testnet address.** There is no multi-arbiter or decentralised dispute process yet.

@@ -1,16 +1,20 @@
 @import "tailwindcss";
 
 /*
- * Pactora fonts: DM Sans (UI), Space Grotesk (headings), Space Mono (code).
- * Imported from Google Fonts.
+ * Drive `dark:` utilities from the `.dark` class the header toggles, not from
+ * the operating-system preference. Without this, the toggle and the styles
+ * disagree and dark surfaces end up with dark text.
  */
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap");
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
  * Pactora brand tokens.
  * Midnight navy (primary), lime green (accent), warm ivory (background).
  * Lime is used for fills/highlights; text on ivory uses navy or the darker
  * `lime-ink` to keep contrast accessible.
+ *
+ * The palette stays constant across themes. Dark mode is applied with explicit
+ * `dark:` utilities in the components, plus the page surface painted below.
  */
 @theme {
   --color-navy-950: #071426;
@@ -31,9 +35,9 @@
   --color-ivory-200: #f1ebdd;
   --color-ivory-300: #e4dccb;
 
-  --font-sans: "DM Sans", sans-serif;
-  --font-heading: "Space Grotesk", sans-serif;
-  --font-mono: "Space Mono", monospace;
+  --font-sans: var(--font-plex-sans), sans-serif;
+  --font-heading: var(--font-plex-serif), serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 body {
@@ -42,34 +46,23 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Root html for dark mode */
-html.dark {
-  --color-navy-950: #020f1a;
-  --color-navy-900: #081720;
-  --color-navy-800: #0e1d2c;
-  --color-navy-700: #142737;
-  --color-navy-600: #223a52;
-  --color-navy-500: #3a5a7a;
-  --color-navy-300: #5a8ab0;
-
-  --color-lime-300: #a3d575;
-  --color-lime-400: #96e56e;
-  --color-lime-500: #7ad95f;
-  --color-lime-ink: #8baf2a;
-
-  --color-ivory-50: #1e1e1e;
-  --color-ivory-100: #151515;
-  --color-ivory-200: #0d0d0d;
-  --color-ivory-300: #0a0a0a;
-
-  --font-sans: "DM Sans", sans-serif;
-  --font-heading: "Space Grotesk", sans-serif;
-  --font-mono: "Space Mono", monospace;
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.025em;
+  }
 }
 
-body.dark {
-  background: var(--color-ivory-50);
-  color: var(--color-ivory-100);
+/* Dark mode: dark page surface with light default text. */
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #0a1220;
+  color: #e7e9ec;
 }
 
 /* Visible keyboard focus everywhere. */

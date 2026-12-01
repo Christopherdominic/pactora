@@ -88,7 +88,7 @@ async function DashboardData({
         ) : (
           <div className="border-y border-ivory-300 py-10 text-center dark:border-navy-700">
             <p className="font-medium">No trades yet</p>
-            <p className="mt-1 text-sm text-navy-500">
+            <p className="mt-1 text-sm text-navy-500 dark:text-navy-300">
               Create your first trade, or look around with demo data.
             </p>
             <div className="mt-4 flex justify-center gap-3">
@@ -107,13 +107,13 @@ async function DashboardData({
 function DashboardSkeleton() {
   return (
     <div className="flex animate-pulse flex-col gap-8" aria-label="Loading dashboard">
-      <div className="h-10 bg-ivory-200" />
+      <div className="h-10 bg-ivory-200 dark:bg-navy-800" />
       <div className="grid gap-4 sm:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-28 bg-ivory-200" />
+          <div key={i} className="h-28 bg-ivory-200 dark:bg-navy-800" />
         ))}
       </div>
-      <div className="h-64 bg-ivory-200" />
+      <div className="h-64 bg-ivory-200 dark:bg-navy-800" />
     </div>
   );
 }

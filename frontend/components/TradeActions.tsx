@@ -1,6 +1,5 @@
 "use client";
 
-import { requestAccess, signTransaction } from "@stellar/freighter-api";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { buttonClasses } from "@/components/ButtonLink";
@@ -13,6 +12,7 @@ import {
   type ChainAction,
 } from "@/lib/api";
 import { formatDateTime, shortHash } from "@/lib/format";
+import { getSavedWalletProvider, signWalletTransaction } from "@/lib/wallet";
 import type { ChainStateResponse, Trade } from "@/types/trade";
 
 type Phase = "idle" | "preparing" | "signing" | "submitting" | "success" | "error";
@@ -38,7 +38,7 @@ interface ActionDef {
 const PHASE_LABEL: Record<Phase, string> = {
   idle: "",
   preparing: "Preparing transaction…",
-  signing: "Waiting for Freighter approval…",
+  signing: "Waiting for wallet approval…",
   submitting: "Submitting to Stellar Testnet…",
   success: "Confirmed on-chain.",
   error: "Action failed.",
@@ -184,7 +184,7 @@ function actionsFor(trade: Trade, address: string): ActionDef[] {
 
 /**
  * Wallet-driven lifecycle controls. The backend prepares every transaction;
- * this component only asks Freighter to sign the exact prepared XDR, then
+ * this component only asks the selected wallet to sign the exact prepared XDR, then
  * hands the signed envelope back for verification and submission.
  */
 export function TradeActions({ trade }: { trade: Trade }) {
@@ -253,29 +253,18 @@ export function TradeActions({ trade }: { trade: Trade }) {
           ? await prepareEscrowCreation(trade.id)
           : await prepareChainAction(trade.id, action);
 
-      // 2. Freighter signs the prepared envelope for the connected account.
+      // 2. The selected wallet signs the prepared envelope for the connected account.
       setOutcome({
         phase: "signing",
         message: "",
         kind: action,
       });
-      const wallet = await requestAccess();
-      if (wallet.error) throw new Error(errorText(wallet.error));
-      if (wallet.address !== address) {
-        throw new Error(
-          "Freighter's active account does not match the signed-in wallet. Switch accounts and sign in again.",
-        );
-      }
-
-      const signed = await signTransaction(prepared.unsigned_xdr, {
+      const signedXdr = await signWalletTransaction(
+        getSavedWalletProvider(),
+        prepared.unsigned_xdr,
         address,
-        networkPassphrase: prepared.network_passphrase,
-      });
-      if (signed.error) throw new Error(errorText(signed.error));
-      if (!signed.signedTxXdr) throw new Error("Freighter did not return a signed transaction.");
-      if (signed.signerAddress && signed.signerAddress !== address) {
-        throw new Error("Freighter signed with a different account than the signed-in wallet.");
-      }
+        prepared.network_passphrase,
+      );
 
       // 3. Backend verifies the signature/body and submits to Soroban RPC.
       setOutcome({
@@ -283,7 +272,7 @@ export function TradeActions({ trade }: { trade: Trade }) {
         message: "",
         kind: action,
       });
-      const result = await submitTransaction(prepared.transaction.id, signed.signedTxXdr);
+      const result = await submitTransaction(prepared.transaction.id, signedXdr);
 
       if (result.transaction.status !== "CONFIRMED") {
         const detail =
@@ -462,13 +451,4 @@ function ChainFact({
 
 function shortAddress(value: string): string {
   return value.length > 12 ? `${value.slice(0, 6)}…${value.slice(-4)}` : value;
-}
-
-function errorText(error: unknown): string {
-  if (typeof error === "string") return error;
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string") return message;
-  }
-  return "Freighter returned an error.";
 }

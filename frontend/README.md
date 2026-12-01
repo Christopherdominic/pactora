@@ -18,7 +18,7 @@ make frontend-dev   # http://localhost:3000  (FRONTEND_PORT=3100 to change)
 | Route           | Description                                                    | Data                                 |
 | --------------- | -------------------------------------------------------------- | ------------------------------------ |
 | `/`             | Landing page                                                   | static                               |
-| `/login`        | Connect a Stellar account through the Freighter extension      | SEP-53 signed challenge              |
+| `/login`        | Connect a Stellar account through Freighter or LOBSTR           | SEP-53 signed challenge              |
 | `/dashboard`    | Active trades, volume, pending confirmations, recent activity  | live API, or demo fallback           |
 | `/trades/new`   | Create-trade form with client-side and server-side validation  | live API (POST)                      |
 | `/trades/[id]`  | Trade details, lifecycle, escrow actions, verified chain state | live API; `demo-*` ids are demo data |
@@ -31,9 +31,9 @@ make frontend-dev   # http://localhost:3000  (FRONTEND_PORT=3100 to change)
 - `/dashboard?source=demo` shows demo data on purpose.
 - Demo data lives in `lib/demo-data.ts`. Addresses are checksum-valid but fictional; transaction hashes are placeholders that don't exist on-chain.
 - Browser API calls go through same-origin Route Handlers. The backend bearer token stays in an HttpOnly, SameSite=Strict cookie; the BFF attaches it to authenticated backend requests and verifies same-origin on POSTs.
-- Sign-in currently requires Freighter and a plain Stellar `G...` Ed25519 account on the same network configured by the backend. Contract accounts/passkeys are unsupported.
+- Sign-in requires Freighter or the LOBSTR signer extension and a plain Stellar `G...` Ed25519 account. Freighter must be on the network configured by the backend. Contract accounts/passkeys are unsupported.
 - New trades require a connected wallet, and the authenticated account must be the buyer.
-- **Escrow actions** on `/trades/[id]` call the backend prepare endpoint, pass the returned unsigned XDR to Freighter's `signTransaction`, then POST the signed envelope back. The page shows pending/success/failure, links the confirmed hash to Stellar Expert, and re-reads contract state instead of assuming success.
+- **Escrow actions** on `/trades/[id]` call the backend prepare endpoint, pass the returned unsigned XDR to the wallet used for sign-in, then POST the signed envelope back. The page shows pending/success/failure, links the confirmed hash to Stellar Expert, and re-reads contract state instead of assuming success.
 
 ## Structure
 

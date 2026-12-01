@@ -242,8 +242,8 @@ export function CreateTradeForm({ defaultDeadline }: { defaultDeadline: string }
 
       <div className="rounded-lg border border-ivory-300 bg-ivory-50 px-4 py-3 text-sm text-navy-700">
         Creating a trade records the agreement in Pactora with status <strong>Created</strong>. No
-        funds move yet. On the next screen you will sign the escrow registration in Freighter; the
-        seller then accepts and you fund the exact amount into the contract.
+        funds move yet. On the next screen you will sign the escrow registration in your connected
+        wallet; the seller then accepts and you fund the exact amount into the contract.
       </div>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
